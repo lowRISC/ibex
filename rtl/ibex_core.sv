@@ -434,6 +434,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   logic                   instr_is_cheriot_id;
   logic                   instr_is_rv32lsu_id;
   logic                   cheriot_exec_id;
+  logic                   cheriot_exec_id_spec;
   logic [11:0]            cheriot_imm12;
   logic [19:0]            cheriot_imm20;
   logic [20:0]            cheriot_imm21;
@@ -832,6 +833,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .instr_id_done_o  (instr_id_done),
 
     .cheriot_exec_id_o       (cheriot_exec_id),
+    .cheriot_exec_id_spec_o  (cheriot_exec_id_spec),
     .instr_is_cheriot_id_o   (instr_is_cheriot_id),
     .instr_is_rv32lsu_id_o   (instr_is_rv32lsu_id),
     .cheriot_imm12_o         (cheriot_imm12),
@@ -931,6 +933,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
       .branch_req_spec_o       (cheriot_branch_req_spec),
       .branch_target_o         (branch_target_ex_cheriot),
       .cheriot_exec_id_i       (cheriot_exec_id),
+      .cheriot_exec_id_spec_i  (cheriot_exec_id_spec),
       .instr_valid_i           (instr_valid_id),
       .instr_first_cycle_i     (instr_first_cycle_id),
       .instr_is_cheriot_i      (instr_is_cheriot_id),
@@ -994,6 +997,9 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
 
     assign branch_target_ex = (instr_valid_id & instr_is_cheriot_id) ?
                               branch_target_ex_cheriot : branch_target_ex_rv32;
+
+    // Do not admit an instruction while CJALR updates PCC.
+    `ASSERT(IbexCheriotNoNewInstrOnPccUpdate, cheriot_branch_req |=> ~instr_new_id)
   end else begin : gen_no_cheriot_ex
 
     assign cheriot_branch_req       = 1'b0;
@@ -1047,7 +1053,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
                                       (^rf_wcap_fwd_wb) | (^cheriot_cap_field_sel) |
                                       (^cheriot_adder_a_sel) | (^cheriot_adder_b_sel) |
                                       (^cheriot_setaddr_sel) | (^cheriot_setbounds_sel) |
-                                      (^rf_rcap_a) | (^rf_rcap_b);
+                                      (^rf_rcap_a) | (^rf_rcap_b) | cheriot_exec_id_spec;
   end
 
   /////////////////////
