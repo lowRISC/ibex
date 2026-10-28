@@ -193,7 +193,7 @@ bool SpikeCosim::step(uint32_t write_reg, uint32_t write_reg_data, uint32_t pc,
 
   uint32_t initial_spike_pc;
   uint32_t suppressed_write_reg;
-  uint32_t suppressed_write_reg_data;
+  reg_t suppressed_write_reg_data;
   bool pending_sync_exception = false;
 
   if (suppress_reg_write) {
