@@ -186,10 +186,9 @@ module ibex_wb_stage import ibex_cheriot_pkg::*; #(
     assign ready_wb_o = ~wb_valid_q | wb_done;
 
     // This is used for determining RF read hazards & forwarding in ID/EX
-    // Instruction in writeback will be writing to register file if either rf_we is set or writeback
-    // is awaiting load data.
-    assign rf_write_wb_o = wb_valid_q & (rf_we_wb_q | (wb_is_cheriot_q & cheriot_rf_we_q) |
-                                         (wb_instr_type_q == WB_INSTR_LOAD) | wb_cheriot_load_q);
+    // Instruction in writeback will be writing to register file if either its register file write
+    // enable is set or writeback is awaiting load data.
+    assign rf_write_wb_o = rf_wdata_wb_mux_we[0] | outstanding_load_wb_o;
 
     assign outstanding_load_wb_o  = wb_valid_q
                                   & ((wb_instr_type_q == WB_INSTR_LOAD)  | wb_cheriot_load_q);
