@@ -770,6 +770,32 @@ class core_ibex_reset_test extends core_ibex_base_test;
 
 endclass
 
+// Asserts and releases reset while clk_i is stopped, as a power glitch during sleep does, so no
+// clock edge sees the reset. The program then runs again from the start.
+class core_ibex_reset_clk_stopped_test extends core_ibex_base_test;
+
+  `uvm_component_utils(core_ibex_reset_clk_stopped_test)
+  `uvm_component_new
+
+  virtual task send_stimulus();
+    vseq.start(env.vseqr);
+    clk_vif.wait_clks($urandom_range(20, 40));
+    // The memory agents see reset only on a clock edge, so let every outstanding access finish.
+    dut_vif.dut_cb.fetch_enable <= ibex_pkg::IbexMuBiOff;
+    clk_vif.wait_clks(200);
+    `uvm_info(`gfn, "Stopping the clock, then reset", UVM_LOW)
+    clk_vif.stop_clk();
+    #(clk_vif.clk_period_ps * 5 * 1ps);
+    clk_vif.drive_rst_pin(1'b0);
+    #(clk_vif.clk_period_ps * 5 * 1ps);
+    clk_vif.drive_rst_pin(1'b1);
+    #(clk_vif.clk_period_ps * 5 * 1ps);
+    clk_vif.start_clk();
+    dut_vif.dut_cb.fetch_enable <= ibex_pkg::IbexMuBiOn;
+  endtask
+
+endclass
+
 // Performance counter test class
 class core_ibex_perf_test extends core_ibex_base_test;
 

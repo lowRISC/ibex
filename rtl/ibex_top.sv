@@ -1366,15 +1366,35 @@ module ibex_top import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
            !(cheriot_enable_shadow_cmp inside {IbexMuBiOn, IbexMuBiOff}) |
            (cheriot_enable_main_cmp != cheriot_enable_shadow_cmp));
 
+      `ifdef INC_ASSERT
+      // The enables at the previous clock edge since reset. $past would reach back over a reset
+      // taken while clk_i is stopped (e.g. in sleep) and compare with a value from before it.
+      logic       cheriot_enable_past_valid;
+      ibex_mubi_t cheriot_enable_past, cheriot_enable_shadow_past;
+      always_ff @(posedge clk_i or negedge rst_ni) begin
+        if (!rst_ni) begin
+          cheriot_enable_past_valid <= 1'b0;
+        end else begin
+          cheriot_enable_past_valid <= 1'b1;
+        end
+      end
+      always_ff @(posedge clk_i) begin
+        cheriot_enable_past        <= cheriot_enable_i;
+        cheriot_enable_shadow_past <= cheriot_enable_shadow_i;
+      end
+
       // Only valid values are checked: to fail closed, an integrator may drive all three enables
       // invalid at once, which the comparison reports.
       `ASSERT(IbexCheriotEnableShadowLag_A,
+              cheriot_enable_past_valid &&
               cheriot_enable_shadow_i inside {IbexMuBiOn, IbexMuBiOff} |->
-              cheriot_enable_shadow_i == $past(cheriot_enable_i))
+              cheriot_enable_shadow_i == cheriot_enable_past)
       `ASSERT(IbexCheriotEnableCmpEqual_A,
-              cheriot_enable_cmp_i == IbexMuBiOn |->
+              cheriot_enable_past_valid && cheriot_enable_cmp_i == IbexMuBiOn |->
               cheriot_enable_i == cheriot_enable_shadow_i &&
-              $stable(cheriot_enable_i) && $stable(cheriot_enable_shadow_i))
+              cheriot_enable_i == cheriot_enable_past &&
+              cheriot_enable_shadow_i == cheriot_enable_shadow_past)
+      `endif
     end else begin : gen_no_cheriot_enable
       assign cheriot_enable_core     = IbexMuBiOff;
       assign cheriot_enable_rf       = IbexMuBiOff;
