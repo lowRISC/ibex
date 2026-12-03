@@ -96,6 +96,34 @@ module core_ibex_tb_top;
     cheriot_enable = enable ? ibex_pkg::IbexMuBiOn : ibex_pkg::IbexMuBiOff;
   end
 
+  // +cheriot_enable_reg=1 drives the three enables as an integrator's registers do: Off while rst_n
+  // is low, the shadow one cycle behind, the comparison on once both hold the same value.
+  bit                   cheriot_enable_reg;
+  ibex_pkg::ibex_mubi_t cheriot_enable_main, cheriot_enable_shadow, cheriot_enable_cmp;
+  initial void'($value$plusargs("cheriot_enable_reg=%d", cheriot_enable_reg));
+
+  always_comb begin
+    if (!cheriot_enable_reg) begin
+      cheriot_enable_main = cheriot_enable;
+    end else begin
+      cheriot_enable_main = rst_n ? cheriot_enable : ibex_pkg::IbexMuBiOff;
+    end
+  end
+
+  ibex_pkg::ibex_mubi_t cheriot_enable_shadow_q, cheriot_enable_cmp_q;
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      cheriot_enable_shadow_q <= ibex_pkg::IbexMuBiOff;
+      cheriot_enable_cmp_q    <= ibex_pkg::IbexMuBiOff;
+    end else begin
+      cheriot_enable_shadow_q <= cheriot_enable_main;
+      cheriot_enable_cmp_q    <= cheriot_enable_main == cheriot_enable_shadow_q ?
+                                ibex_pkg::IbexMuBiOn : ibex_pkg::IbexMuBiOff;
+    end
+  end
+  assign cheriot_enable_shadow = cheriot_enable_reg ? cheriot_enable_shadow_q : cheriot_enable;
+  assign cheriot_enable_cmp    = cheriot_enable_reg ? cheriot_enable_cmp_q    : cheriot_enable;
+
   // Scrambling interface instantiation
   logic [ibex_pkg::SCRAMBLE_KEY_W-1:0]   scramble_key;
   logic [ibex_pkg::SCRAMBLE_NONCE_W-1:0] scramble_nonce;
@@ -198,9 +226,9 @@ module core_ibex_tb_top;
     .crash_dump_o              (                           ),
     .double_fault_seen_o       (dut_if.double_fault_seen   ),
 
-    .cheriot_enable_i          (cheriot_enable             ),
-    .cheriot_enable_shadow_i   (cheriot_enable             ),
-    .cheriot_enable_cmp_i      (cheriot_enable             ),
+    .cheriot_enable_i          (cheriot_enable_main        ),
+    .cheriot_enable_shadow_i   (cheriot_enable_shadow      ),
+    .cheriot_enable_cmp_i      (cheriot_enable_cmp         ),
 
     .fetch_enable_i            (dut_if.fetch_enable        ),
     .mcounteren_writable_i     (dut_if.mcounteren_writable ),
