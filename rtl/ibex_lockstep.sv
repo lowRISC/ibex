@@ -560,6 +560,7 @@ module ibex_lockstep import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   logic [31:0]                    shadow_trvk_rdata;
   logic [6:0]                     shadow_trvk_rdata_intg;
   logic                           shadow_trvk_rtag;
+  logic                           shadow_trvk_rrevoked;
   logic                           shadow_trvk_err;
   logic [MemDataWidth-1:0]        shadow_data_wdata_full;
   logic [MemDataWidth-1:0]        shadow_data_rdata_full;
@@ -650,6 +651,7 @@ module ibex_lockstep import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .data_tag_o          (shadow_trvk_wtag),
     .data_rdata_i        (shadow_data_rdata_full),
     .data_tag_i          (shadow_trvk_rtag),
+    .data_revoked_i      (shadow_trvk_rrevoked),
     .data_err_i          (shadow_trvk_err),
 
     .dummy_instr_id_o    (shadow_dummy_instr_id),
@@ -833,6 +835,7 @@ module ibex_lockstep import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
       .upstream_err_o         (shadow_trvk_err),
       .upstream_tag_i         (shadow_trvk_wtag),
       .upstream_tag_o         (shadow_trvk_rtag),
+      .upstream_revoked_o     (shadow_trvk_rrevoked),
       .downstream_req_o       (shadow_outputs_d.data_req),
       .downstream_gnt_i       (shadow_inputs_q[0].data_gnt),
       .downstream_rvalid_i    (shadow_inputs_q[0].data_rvalid),
@@ -872,6 +875,7 @@ module ibex_lockstep import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     assign shadow_trvk_rdata_intg            = shadow_data_rdata_intg;
     assign shadow_trvk_err                   = shadow_inputs_q[0].data_err;
     assign shadow_trvk_rtag                  = 1'b0;
+    assign shadow_trvk_rrevoked              = 1'b0;
     assign shadow_data_tag                   = IbexMuBiOff;
     assign shadow_outputs_d.trvk_revbm_req   = 1'b0;
     assign shadow_outputs_d.trvk_revbm_addr  = '0;

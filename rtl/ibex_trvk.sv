@@ -36,6 +36,7 @@ module ibex_trvk #(
   output logic        upstream_err_o,
   input  logic        upstream_tag_i,
   output logic        upstream_tag_o,
+  output logic        upstream_revoked_o,
 
   // Downstream port
   output logic        downstream_req_o,
@@ -193,6 +194,10 @@ module ibex_trvk #(
 
   // Tag handling; always return tag except if we do a revocation bitmap lookup
   assign upstream_tag_o = (revbm_rvalid_i ? !revbm_revoked : 1'b1) & downstream_rsp_out.tag;
+
+  // Tell the core that the tag was cleared by revocation, so it can still apply the CLC
+  // permission attenuation that depends on the tag as stored in memory.
+  assign upstream_revoked_o = revbm_rvalid_i && revbm_revoked && downstream_rsp_out.tag;
 
   // 64-bit alignment store
   prim_fifo_sync #(
@@ -411,6 +416,8 @@ module ibex_trvk #(
   `ASSERT(DsRspFifoNoOverflow_A, downstream_rvalid_i |-> downstream_rsp_wready)
   // No unsolicited bitmap response; this is what keeps `upstream_tag_o` safe.
   `ASSERT(RevbmRspOnlyWhenOutstanding_A, revbm_rvalid_i |-> revbm_outstanding_q)
+  // A revocation is only reported with a response and clears the tag of that response.
+  `ASSERT(RevokedOnlyWithRsp_A, upstream_revoked_o |-> upstream_rvalid_o && !upstream_tag_o)
   // OBI request stability on the bitmap port.
   `ASSERT(RevbmReqStable_A, revbm_req_o && !revbm_gnt_i |=> revbm_req_o && $stable(revbm_addr_o))
   `ASSERT_INIT(RevBitmapWordAddrWidthRange_A, RevBitmapWordAddrWidth inside {[1:26]})

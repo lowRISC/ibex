@@ -278,6 +278,7 @@ module ibex_top import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   logic [31:0] trvk_rdata;
   logic [6:0]  trvk_rdata_intg;
   logic        trvk_rtag;
+  logic        trvk_rrevoked;
   logic        trvk_err;
   logic        trvk_revbm_data_intg_error;
   logic        trvk_revbm_device_error;
@@ -503,6 +504,7 @@ module ibex_top import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .data_tag_o   (trvk_wtag),
     .data_rdata_i (data_rdata_core),
     .data_tag_i   (trvk_rtag),
+    .data_revoked_i(trvk_rrevoked),
     .data_err_i   (trvk_err),
 
     .dummy_instr_id_o (dummy_instr_id),
@@ -1639,6 +1641,7 @@ module ibex_top import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
       .upstream_err_o         (trvk_err),
       .upstream_tag_i         (trvk_wtag),
       .upstream_tag_o         (trvk_rtag),
+      .upstream_revoked_o     (trvk_rrevoked),
       .downstream_req_o       (data_req_o),
       .downstream_gnt_i       (data_gnt_i),
       .downstream_rvalid_i    (data_rvalid_i),
@@ -1669,6 +1672,7 @@ module ibex_top import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     assign trvk_revbm_req_o           = '0;
     assign trvk_revbm_addr_o          = '0;
     assign trvk_rtag                  = 1'b0;
+    assign trvk_rrevoked              = 1'b0;
     assign data_tag_o                 = IbexMuBiOff;
     assign trvk_revbm_data_intg_error = 1'b0;
     assign trvk_revbm_device_error    = 1'b0;
