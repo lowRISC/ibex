@@ -17,6 +17,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   parameter bit                     DataIndTiming               = 1'b0,
   parameter bit                     DummyInstructions           = 1'b0,
   parameter bit                     ShadowCSR                   = 1'b0,
+  parameter bit                     WritebackStage              = 1'b0,
   parameter bit                     ICache                      = 1'b0,
   parameter int unsigned            MHPMCounterNum              = 10,
   parameter int unsigned            MHPMCounterWidth            = 40,
@@ -299,6 +300,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
 
   // Hardware performance monitor signals
   logic [31:0]                                mcountinhibit;
+  logic                                       mcountinhibit_ir_wb;
   // Only have mcountinhibit flops for counters that actually exist
   logic [MHPMCounterNum+MHPMCOUNTER_BASE-1:0] mcountinhibit_d, mcountinhibit_q;
   logic                                       mcountinhibit_we;
@@ -1638,7 +1640,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   ) minstret_counter_i (
     .clk_i(clk_i),
     .rst_ni(rst_ni),
-    .counter_inc_i(mhpmcounter_incr[2] & ~mcountinhibit[2]),
+    .counter_inc_i(mhpmcounter_incr[2] & ~mcountinhibit_ir_wb),
     .counterh_we_i(mhpmcounterh_we[2]),
     .counter_we_i(mhpmcounter_we[2]),
     .counter_val_i(csr_wdata_int),
@@ -1653,7 +1655,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   // so the incorrect value doesn't matter. A similar behaviour is required for the compressed
   // instruction retired counter below. When the writeback stage isn't present the speculative
   // signals are always 0.
-  assign mhpmcounter[2] = instr_ret_spec_i & ~mcountinhibit[2] ? minstret_next : minstret_raw;
+  assign mhpmcounter[2] = instr_ret_spec_i & ~mcountinhibit_ir_wb ? minstret_next : minstret_raw;
 
   // reserved:
   assign mhpmcounter[1]            = '0;
@@ -1724,6 +1726,31 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
     end else begin
       mcountinhibit_q <= mcountinhibit_d;
     end
+  end
+
+  // With WritebackStage enabled, a write to mcountinhibit updates mcountinhibit_q at the end of
+  // its ID cycle while the CSR write instruction itself retires in WB on the next cycle. Use the
+  // pre-write IR bit during that single WB cycle so the write takes effect after the writing
+  // instruction completes (RISC-V Priv Spec [norm:mcycle_minstret_wr]).
+  if (WritebackStage) begin : g_mcountinhibit_ir_wb
+    logic mcountinhibit_ir_prev_q;
+    logic mcountinhibit_we_q;
+
+    always_ff @(posedge clk_i or negedge rst_ni) begin
+      if (!rst_ni) begin
+        mcountinhibit_ir_prev_q <= 1'b0;
+        mcountinhibit_we_q      <= 1'b0;
+      end else begin
+        if (mcountinhibit_we) begin
+          mcountinhibit_ir_prev_q <= mcountinhibit_q[2];
+        end
+        mcountinhibit_we_q <= mcountinhibit_we;
+      end
+    end
+
+    assign mcountinhibit_ir_wb = mcountinhibit_we_q ? mcountinhibit_ir_prev_q : mcountinhibit[2];
+  end else begin : g_no_mcountinhibit_ir_wb
+    assign mcountinhibit_ir_wb = mcountinhibit[2];
   end
 
   if (MHPMCounterNum < 29) begin : g_mcounteren_reduced
