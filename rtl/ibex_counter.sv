@@ -21,6 +21,7 @@ module ibex_counter #(
 );
 
   logic [63:0]             counter;
+  logic [63:0]             counter_base;
   logic [CounterWidth-1:0] counter_upd;
   logic [63:0]             counter_load;
   logic                    we;
@@ -29,15 +30,35 @@ module ibex_counter #(
   // Increment
   assign counter_upd = counter[CounterWidth-1:0] + {{CounterWidth - 1{1'b0}}, 1'b1};
 
+  // When `ProvideValUpd` is set (instruction retirement counters updated from WB), an explicit
+  // CSR write in ID can coincide with an older instruction retiring in WB (`counter_inc_i`).
+  // Preserve that retirement increment/carry on the unwritten 32-bit half. When `ProvideValUpd`
+  // is clear, keep `counter_base` equal to `counter` so Xilinx DSP48 inference and cycle-counter
+  // write semantics are preserved.
+  if (ProvideValUpd) begin : g_counter_base_upd
+    logic [63:0] counter_upd_ext;
+
+    if (CounterWidth < 64) begin : g_counter_upd_narrow
+      assign counter_upd_ext[CounterWidth-1:0] = counter_upd;
+      assign counter_upd_ext[63:CounterWidth]  = '0;
+    end else begin : g_counter_upd_full
+      assign counter_upd_ext = counter_upd;
+    end
+
+    assign counter_base = counter_inc_i ? counter_upd_ext : counter;
+  end else begin : g_counter_base_raw
+    assign counter_base = counter;
+  end
+
   // Update
   always_comb begin
     // Write
     we = counter_we_i | counterh_we_i;
-    counter_load[63:32] = counter[63:32];
+    counter_load[63:32] = counter_base[63:32];
     counter_load[31:0]  = counter_val_i;
     if (counterh_we_i) begin
       counter_load[63:32] = counter_val_i;
-      counter_load[31:0]  = counter[31:0];
+      counter_load[31:0]  = counter_base[31:0];
     end
 
     // Next value logic
