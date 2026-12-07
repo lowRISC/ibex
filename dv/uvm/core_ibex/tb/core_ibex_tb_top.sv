@@ -328,6 +328,7 @@ module core_ibex_tb_top;
       = dut.u_ibex_top.u_ibex_core.id_stage_i.controller_i.illegal_insn_d;
   assign dut_if.dret             = dut.u_ibex_top.u_ibex_core.id_stage_i.controller_i.dret_insn;
   assign dut_if.mret             = dut.u_ibex_top.u_ibex_core.id_stage_i.controller_i.mret_insn;
+  assign dut_if.mnret            = dut.u_ibex_top.u_ibex_core.id_stage_i.controller_i.mnret_insn;
   assign dut_if.reset            = ~rst_n;
   assign dut_if.ic_tag_req       = dut.u_ibex_top.ic_tag_req;
   assign dut_if.ic_tag_write     = dut.u_ibex_top.ic_tag_write;
@@ -346,6 +347,7 @@ module core_ibex_tb_top;
   assign dut_if.sync_exc_seen    =
       dut.u_ibex_top.u_ibex_core.cs_registers_i.cpuctrlsts_part_q.sync_exc_seen;
   assign dut_if.csr_save_cause   = dut.u_ibex_top.u_ibex_core.csr_save_cause;
+  assign dut_if.csr_save_nmi     = dut.u_ibex_top.u_ibex_core.csr_save_nmi;
   assign dut_if.exc_cause        = dut.u_ibex_top.u_ibex_core.exc_cause;
   assign dut_if.wb_exception     = dut.u_ibex_top.u_ibex_core.id_stage_i.wb_exception;
   // Instruction monitor connections
