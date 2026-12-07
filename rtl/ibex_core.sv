@@ -167,6 +167,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   output logic [31:0]                  rvfi_ext_post_mip,
   output logic                         rvfi_ext_nmi,
   output logic                         rvfi_ext_nmi_int,
+  output logic                         rvfi_ext_nmip,
   output logic                         rvfi_ext_debug_req,
   output logic                         rvfi_ext_debug_mode,
   output logic                         rvfi_ext_rf_wr_suppress,
@@ -1772,6 +1773,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   ibex_pkg::irqs_t rvfi_ext_stage_post_mip            [RVFI_STAGES];
   logic            rvfi_ext_stage_nmi                 [RVFI_STAGES+1];
   logic            rvfi_ext_stage_nmi_int             [RVFI_STAGES+1];
+  logic            rvfi_ext_stage_nmip                [RVFI_STAGES];
   logic            rvfi_ext_stage_debug_req           [RVFI_STAGES+1];
   logic            rvfi_ext_stage_debug_mode          [RVFI_STAGES];
   logic [63:0]     rvfi_ext_stage_mcycle              [RVFI_STAGES];
@@ -1846,6 +1848,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
 
   assign rvfi_ext_nmi                 = rvfi_ext_stage_nmi                 [RVFI_STAGES];
   assign rvfi_ext_nmi_int             = rvfi_ext_stage_nmi_int             [RVFI_STAGES];
+  assign rvfi_ext_nmip                = rvfi_ext_stage_nmip                [RVFI_STAGES-1];
   assign rvfi_ext_debug_req           = rvfi_ext_stage_debug_req           [RVFI_STAGES];
   assign rvfi_ext_debug_mode          = rvfi_ext_stage_debug_mode          [RVFI_STAGES-1];
   assign rvfi_ext_mcycle              = rvfi_ext_stage_mcycle              [RVFI_STAGES-1];
@@ -2054,6 +2057,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
         rvfi_ext_stage_post_mip[i]            <= '0;
         rvfi_ext_stage_nmi[i+1]               <= '0;
         rvfi_ext_stage_nmi_int[i+1]           <= '0;
+        rvfi_ext_stage_nmip[i]                <= '0;
         rvfi_ext_stage_debug_req[i+1]         <= '0;
         rvfi_ext_stage_irq_valid[i+1]         <= '0;
         rvfi_ext_stage_debug_mode[i]          <= '0;
@@ -2154,6 +2158,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
             rvfi_ext_stage_post_mip[i]    <= cs_registers_i.mip;
             rvfi_ext_stage_nmi[i+1]       <= rvfi_ext_stage_nmi[i];
             rvfi_ext_stage_nmi_int[i+1]   <= rvfi_ext_stage_nmi_int[i];
+            rvfi_ext_stage_nmip[i]        <= nmi_pending;
             rvfi_ext_stage_debug_req[i+1] <= rvfi_ext_stage_debug_req[i];
             rvfi_ext_stage_irq_valid[i+1] <= rvfi_ext_stage_irq_valid[i];
           end
@@ -2212,6 +2217,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
             rvfi_ext_stage_post_mip[i]    <= rvfi_ext_stage_post_mip[i-1];
             rvfi_ext_stage_nmi[i+1]       <= rvfi_ext_stage_nmi[i];
             rvfi_ext_stage_nmi_int[i+1]   <= rvfi_ext_stage_nmi_int[i];
+            rvfi_ext_stage_nmip[i]        <= rvfi_ext_stage_nmip[i-1];
             rvfi_ext_stage_debug_req[i+1] <= rvfi_ext_stage_debug_req[i];
             rvfi_ext_stage_irq_valid[i+1] <= rvfi_ext_stage_irq_valid[i];
           end
