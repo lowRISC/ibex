@@ -2425,7 +2425,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
     end
 
     // fatal error condition (unrecoverable, need external reset)
-    // exception with invalid mepcc
+    // trap with an invalid mtcc, or NMI with an invalid mntcc
     logic cheriot_fatal_err_q;
 
     assign cheriot_fatal_err_o = cheriot_fatal_err_q;
@@ -2434,7 +2434,8 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
       if (!rst_ni) begin
         cheriot_fatal_err_q <= 1'b0;
       end else begin
-        if ((cheriot_enable_i == IbexMuBiOn) && csr_save_cause_i && ~mtvec_cap.valid)
+        if ((cheriot_enable_i == IbexMuBiOn) && csr_save_cause_i &&
+            (csr_save_nmi_i ? ~mntcc_cap.valid : ~mtvec_cap.valid))
           cheriot_fatal_err_q <= 1'b1;
       end
     end
