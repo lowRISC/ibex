@@ -214,6 +214,11 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   } status_stk_t;
 
   typedef struct packed {
+    logic      nmie;
+    priv_lvl_e mnpp;
+  } mnstatus_t;
+
+  typedef struct packed {
       x_debug_ver_e xdebugver;
       logic [11:0]  zero2;
       logic         ebreakm;
@@ -290,6 +295,16 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   logic        mstack_en;
   logic [31:0] mstack_epc_q, mstack_epc_d;
   exc_cause_t  mstack_cause_q, mstack_cause_d;
+
+  // CSRs for resumable NMIs (Smrnmi)
+  mnstatus_t   mnstatus_q, mnstatus_d;
+  logic        mnstatus_en;
+  logic [31:0] mnscratch_q;
+  logic        mnscratch_en;
+  logic [31:0] mnepc_q, mnepc_d;
+  logic        mnepc_en;
+  exc_cause_t  mncause_q, mncause_d;
+  logic        mncause_en;
 
   // PMP Signals
   logic [31:0]                 pmp_addr_rdata  [PMP_MAX_REGIONS];
@@ -496,6 +511,21 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
         csr_rdata_int[CSR_MTIX_BIT]                       = mip.irq_timer;
         csr_rdata_int[CSR_MEIX_BIT]                       = mip.irq_external;
         csr_rdata_int[CSR_MFIX_BIT_HIGH:CSR_MFIX_BIT_LOW] = mip.irq_fast;
+      end
+
+      // Resumable NMI CSRs (Smrnmi)
+      CSR_MNSCRATCH: csr_rdata_int = mnscratch_q;
+
+      CSR_MNEPC: csr_rdata_int = mnepc_q;
+
+      CSR_MNCAUSE: csr_rdata_int = {mncause_q.irq_ext | mncause_q.irq_int,
+                                    mncause_q.irq_int ? {26{1'b1}} : 26'b0,
+                                    mncause_q.lower_cause[4:0]};
+
+      CSR_MNSTATUS: begin
+        csr_rdata_int                                                       = '0;
+        csr_rdata_int[CSR_MNSTATUS_NMIE_BIT]                                = mnstatus_q.nmie;
+        csr_rdata_int[CSR_MNSTATUS_MNPP_BIT_HIGH:CSR_MNSTATUS_MNPP_BIT_LOW] = mnstatus_q.mnpp;
       end
 
       CSR_MSECCFG: begin
@@ -746,6 +776,16 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
     dscratch0_en = 1'b0;
     dscratch1_en = 1'b0;
 
+    mnstatus_en  = 1'b0;
+    mnstatus_d   = mnstatus_q;
+    mnscratch_en = 1'b0;
+    mnepc_en     = 1'b0;
+    mnepc_d      = {csr_wdata_int[31:1], 1'b0};
+    mncause_en   = 1'b0;
+    mncause_d    = '{irq_ext :    csr_wdata_int[31:30] == 2'b10,
+                     irq_int :    csr_wdata_int[31:30] == 2'b11,
+                     lower_cause: csr_wdata_int[4:0]};
+
     mstack_en      = 1'b0;
     mstack_d.mpie  = mstatus_q.mpie;
     mstack_d.mpp   = mstatus_q.mpp;
@@ -804,6 +844,24 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
         // disabled for pure cap mode (only allow cap writes)
         CSR_MTVEC: mtvec_en = ~(BaseIsa == BaseIsaRV32IorCHERIoT)
                             | (cheriot_enable_i != IbexMuBiOn);
+
+        CSR_MNSCRATCH: mnscratch_en = 1'b1;
+
+        CSR_MNEPC: mnepc_en = 1'b1;
+
+        CSR_MNCAUSE: mncause_en = 1'b1;
+
+        CSR_MNSTATUS: begin
+          mnstatus_en     = 1'b1;
+          // Software can set NMIE but not clear it
+          mnstatus_d.nmie = mnstatus_q.nmie | csr_wdata_int[CSR_MNSTATUS_NMIE_BIT];
+          mnstatus_d.mnpp =
+            priv_lvl_e'(csr_wdata_int[CSR_MNSTATUS_MNPP_BIT_HIGH:CSR_MNSTATUS_MNPP_BIT_LOW]);
+          // Convert illegal values to U-mode
+          if ((mnstatus_d.mnpp != PRIV_LVL_M) && (mnstatus_d.mnpp != PRIV_LVL_U)) begin
+            mnstatus_d.mnpp = PRIV_LVL_U;
+          end
+        end
 
         CSR_DCSR: begin
           dcsr_d = csr_wdata_int;
@@ -1248,6 +1306,63 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
     .wr_data_i (dscratch1_d_combi),
     .wr_en_i   (dscratch1_en_combi),
     .rd_data_o (dscratch1_q),
+    .rd_error_o()
+  );
+
+  // MNSTATUS
+  localparam mnstatus_t MNSTATUS_RST_VAL = '{nmie: 1'b0, mnpp: PRIV_LVL_U};
+  ibex_csr #(
+    .Width     ($bits(mnstatus_t)),
+    .ShadowCopy(1'b0),
+    .ResetValue({MNSTATUS_RST_VAL})
+  ) u_mnstatus_csr (
+    .clk_i     (clk_i),
+    .rst_ni    (rst_ni),
+    .wr_data_i ({mnstatus_d}),
+    .wr_en_i   (mnstatus_en),
+    .rd_data_o (mnstatus_q),
+    .rd_error_o()
+  );
+
+  // MNSCRATCH
+  ibex_csr #(
+    .Width     (32),
+    .ShadowCopy(1'b0),
+    .ResetValue('0)
+  ) u_mnscratch_csr (
+    .clk_i     (clk_i),
+    .rst_ni    (rst_ni),
+    .wr_data_i (csr_wdata_int),
+    .wr_en_i   (mnscratch_en),
+    .rd_data_o (mnscratch_q),
+    .rd_error_o()
+  );
+
+  // MNEPC
+  ibex_csr #(
+    .Width     (32),
+    .ShadowCopy(1'b0),
+    .ResetValue('0)
+  ) u_mnepc_csr (
+    .clk_i     (clk_i),
+    .rst_ni    (rst_ni),
+    .wr_data_i (mnepc_d),
+    .wr_en_i   (mnepc_en),
+    .rd_data_o (mnepc_q),
+    .rd_error_o()
+  );
+
+  // MNCAUSE
+  ibex_csr #(
+    .Width     ($bits(exc_cause_t)),
+    .ShadowCopy(1'b0),
+    .ResetValue('0)
+  ) u_mncause_csr (
+    .clk_i     (clk_i),
+    .rst_ni    (rst_ni),
+    .wr_data_i ({mncause_d}),
+    .wr_en_i   (mncause_en),
+    .rd_data_o (mncause_q),
     .rd_error_o()
   );
 
