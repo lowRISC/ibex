@@ -292,6 +292,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   // CSRs for resumable NMIs (Smrnmi)
   mnstatus_t   mnstatus_q, mnstatus_d;
   logic        mnstatus_en;
+  logic        mnstatus_err;
   logic [31:0] mnscratch_q;
   logic        mnscratch_en;
   logic [31:0] mnepc_q, mnepc_d;
@@ -1345,7 +1346,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   localparam mnstatus_t MNSTATUS_RST_VAL = '{nmie: 1'b0, mnpp: PRIV_LVL_U};
   ibex_csr #(
     .Width     ($bits(mnstatus_t)),
-    .ShadowCopy(1'b0),
+    .ShadowCopy(ShadowCSR),
     .ResetValue({MNSTATUS_RST_VAL})
   ) u_mnstatus_csr (
     .clk_i     (clk_i),
@@ -1353,7 +1354,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
     .wr_data_i ({mnstatus_d}),
     .wr_en_i   (mnstatus_en),
     .rd_data_o (mnstatus_q),
-    .rd_error_o()
+    .rd_error_o(mnstatus_err)
   );
 
   // MNSCRATCH
@@ -2115,8 +2116,8 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
     .rd_error_o(cpuctrlsts_part_err)
   );
 
-  assign csr_shadow_err_o =
-    mstatus_err | mtvec_err | pmp_csr_err | cpuctrlsts_part_err | cpuctrlsts_ic_scr_key_err;
+  assign csr_shadow_err_o = mstatus_err | mnstatus_err | mtvec_err | pmp_csr_err |
+                            cpuctrlsts_part_err | cpuctrlsts_ic_scr_key_err;
 
   ////////////////
   // Assertions //
