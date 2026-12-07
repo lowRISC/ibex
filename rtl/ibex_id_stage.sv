@@ -135,6 +135,7 @@ module ibex_id_stage import ibex_cheriot_pkg::*; #(
 
   // Interrupt signals
   input  logic                      csr_mstatus_mie_i,
+  input  logic                      csr_mnstatus_nmie_i,
   input  logic                      irq_pending_i,
   input  ibex_pkg::irqs_t           irqs_i,
   input  logic                      irq_nm_i,
@@ -675,11 +676,12 @@ module ibex_id_stage import ibex_cheriot_pkg::*; #(
     .jump_set_i       (jump_set),
 
     // interrupt signals
-    .csr_mstatus_mie_i(csr_mstatus_mie_i),
-    .irq_pending_i    (irq_pending_i),
-    .irqs_i           (irqs_i),
-    .irq_nm_ext_i     (irq_nm_i),
-    .nmi_mode_o       (nmi_mode_o),
+    .csr_mstatus_mie_i  (csr_mstatus_mie_i),
+    .csr_mnstatus_nmie_i(csr_mnstatus_nmie_i),
+    .irq_pending_i      (irq_pending_i),
+    .irqs_i             (irqs_i),
+    .irq_nm_ext_i       (irq_nm_i),
+    .nmi_mode_o         (nmi_mode_o),
 
     // CSR Controller Signals
     .csr_save_if_o        (csr_save_if_o),

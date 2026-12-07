@@ -372,6 +372,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   logic        nmi_mode;
   irqs_t       irqs;
   logic        csr_mstatus_mie;
+  logic        csr_mnstatus_nmie;
   logic [31:0] csr_mepc, csr_depc;
 
   // PMP signals
@@ -778,11 +779,12 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .expecting_store_resp_o(expecting_store_resp_id),
 
     // Interrupt Signals
-    .csr_mstatus_mie_i(csr_mstatus_mie),
-    .irq_pending_i    (irq_pending_o),
-    .irqs_i           (irqs),
-    .irq_nm_i         (irq_nm_i),
-    .nmi_mode_o       (nmi_mode),
+    .csr_mstatus_mie_i  (csr_mstatus_mie),
+    .csr_mnstatus_nmie_i(csr_mnstatus_nmie),
+    .irq_pending_i      (irq_pending_o),
+    .irqs_i             (irqs),
+    .irq_nm_i           (irq_nm_i),
+    .nmi_mode_o         (nmi_mode),
 
     // Debug Signal
     .debug_mode_o         (debug_mode),
@@ -1496,17 +1498,18 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .csr_mshwm_new_i      (csr_mshwm_new),
 
     // Interrupt related control signals
-    .irq_software_i   (irq_software_i),
-    .irq_timer_i      (irq_timer_i),
-    .irq_external_i   (irq_external_i),
-    .irq_fast_i       (irq_fast_i),
-    .nmi_mode_i       (nmi_mode),
-    .irq_pending_o    (irq_pending_o),
-    .irqs_o           (irqs),
-    .csr_mstatus_mie_o(csr_mstatus_mie),
-    .csr_mstatus_tw_o (csr_mstatus_tw),
-    .csr_mepc_o       (csr_mepc),
-    .csr_mtval_o      (crash_dump_mtval),
+    .irq_software_i     (irq_software_i),
+    .irq_timer_i        (irq_timer_i),
+    .irq_external_i     (irq_external_i),
+    .irq_fast_i         (irq_fast_i),
+    .nmi_mode_i         (nmi_mode),
+    .irq_pending_o      (irq_pending_o),
+    .irqs_o             (irqs),
+    .csr_mstatus_mie_o  (csr_mstatus_mie),
+    .csr_mnstatus_nmie_o(csr_mnstatus_nmie),
+    .csr_mstatus_tw_o   (csr_mstatus_tw),
+    .csr_mepc_o         (csr_mepc),
+    .csr_mtval_o        (crash_dump_mtval),
 
     // PMP
     .csr_pmp_cfg_o    (csr_pmp_cfg),
@@ -1932,10 +1935,11 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   // altering the names or meanings of these signals or this comment please adjust the documentation
   // appropriately.
   assign new_debug_req = (debug_req_i & ~debug_mode);
-  assign new_nmi = irq_nm_i & ~nmi_mode & ~debug_mode;
-  assign new_nmi_int = id_stage_i.controller_i.irq_nm_int & ~nmi_mode & ~debug_mode;
+  assign new_nmi = irq_nm_i & ~nmi_mode & csr_mnstatus_nmie & ~debug_mode;
+  assign new_nmi_int = id_stage_i.controller_i.irq_nm_int & ~nmi_mode & csr_mnstatus_nmie &
+                       ~debug_mode;
   assign new_irq = irq_pending_o & (csr_mstatus_mie || (priv_mode_id == PRIV_LVL_U)) & ~nmi_mode &
-                   ~debug_mode;
+                   csr_mnstatus_nmie & ~debug_mode;
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin

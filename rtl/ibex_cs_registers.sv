@@ -87,6 +87,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   output logic                 irq_pending_o,          // interrupt request pending
   output ibex_pkg::irqs_t      irqs_o,                 // interrupt requests qualified with mie
   output logic                 csr_mstatus_mie_o,
+  output logic                 csr_mnstatus_nmie_o,
   output logic [31:0]          csr_mepc_o,
   output logic [31:0]          csr_mtval_o,
 
@@ -1050,8 +1051,9 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
 
   // Send current priv level to the decoder
   assign priv_mode_id_o = priv_lvl_q;
-  // Load/store instructions must factor in MPRV for PMP checking
-  assign priv_mode_lsu_o = mstatus_q.mprv ? mstatus_q.mpp : priv_lvl_q;
+  // Load/store instructions must factor in MPRV for PMP checking. MPRV is ignored while
+  // mnstatus.NMIE is clear.
+  assign priv_mode_lsu_o = (mstatus_q.mprv && mnstatus_q.nmie) ? mstatus_q.mpp : priv_lvl_q;
 
   // CSR operation logic
   always_comb begin
@@ -1090,6 +1092,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   assign csr_mshwmb_o = mshwmb_q;
 
   assign csr_mstatus_mie_o   = mstatus_q.mie;
+  assign csr_mnstatus_nmie_o = mnstatus_q.nmie;
   assign csr_mstatus_tw_o    = mstatus_q.tw;
   assign debug_single_step_o = dcsr_q.step;
   assign debug_ebreakm_o     = dcsr_q.ebreakm;

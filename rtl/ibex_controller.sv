@@ -85,6 +85,7 @@ module ibex_controller import ibex_pkg::*; #(
 
   // interrupt signals
   input  logic                  csr_mstatus_mie_i,       // M-mode interrupt enable bit
+  input  logic                  csr_mnstatus_nmie_i,     // resumable NMI enable bit
   input  logic                  irq_pending_i,           // interrupt request pending
   input  ibex_pkg::irqs_t       irqs_i,                  // interrupt requests qualified with
                                                          // mie CSR
@@ -496,9 +497,10 @@ module ibex_controller import ibex_pkg::*; #(
   // - while in debug mode,
   // - while in NMI mode (nested NMIs are not supported, NMI has highest priority and
   //   cannot be interrupted by regular interrupts),
+  // - while mnstatus.NMIE is clear,
   // - while single stepping.
   // - while the atomic committing instructions of a Zcmp sequence.
-  assign handle_irq = ~debug_mode_q & ~debug_single_step_i & ~nmi_mode_q &
+  assign handle_irq = ~debug_mode_q & ~debug_single_step_i & ~nmi_mode_q & csr_mnstatus_nmie_i &
       (irq_nm | (irq_pending_i & irq_enabled)) &
       !(instr_gets_expanded_i == INSTR_EXPANDED_COMMIT);
 
