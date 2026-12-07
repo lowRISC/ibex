@@ -47,6 +47,7 @@ interface core_ibex_dut_probe_if(input logic clk);
   logic                              csr_save_nmi;
   ibex_pkg::exc_cause_t              exc_cause;
   logic                              wb_exception;
+  ibex_pkg::crash_dump_t             crash_dump;
 
   // An NMI handler ends with MNRET and can interrupt an interrupt handler, so it has its own flag.
   always @(posedge clk or posedge reset) begin
@@ -102,6 +103,8 @@ interface core_ibex_dut_probe_if(input logic clk);
     input sync_exc_seen;
     input irq_exc_seen;
     input nmi_seen;
+    input csr_save_cause;
+    input exc_cause;
     input wb_exception;
   endclocking
 
