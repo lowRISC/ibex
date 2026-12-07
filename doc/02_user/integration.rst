@@ -499,6 +499,9 @@ Interfaces
 |                              | The ``current_pc`` and ``next_pc`` fields are only guaranteed to be    |
 |                              | defined after reset if ``SecureIbex`` and thereby ``ResetAll`` is      |
 |                              | enabled.                                                               |
+|                              | The ``exception_pc`` and ``exception_addr`` fields carry ``mepc`` and  |
+|                              | ``mtval``, or ``mnepc`` and ``mnval`` if the last trap taken was an    |
+|                              | NMI.                                                                   |
 +------------------------------+------------------------------------------------------------------------+
 | ``double_fault_seen_o``      | A double fault was observed, see :ref:`double-fault-detect`            |
 +------------------------------+-------------------------+-----+----------------------------------------+
