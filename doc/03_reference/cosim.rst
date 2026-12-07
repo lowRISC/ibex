@@ -142,6 +142,9 @@ The RVFI is used in this way, as opposed to a separate notification interface, s
 
 See the comments in :file:`rtl/ibex_core.sv`, around the ``new_debug_req``, ``new_nmi``, ``new_irq`` and ``rvfi_irq_valid`` signals for further details.
 
+NMIs are taken as resumable NMIs (see :ref:`resumable-nmi`), which the ISS models itself.
+``rvfi_ext_nmip`` is the pending NMI state an instruction observes in ``dcsr``.nmip, which the DV environment passes on with ``set_nmip``.
+
 Memory Access Checking and Bus Errors
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
