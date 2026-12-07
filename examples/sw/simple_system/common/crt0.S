@@ -49,6 +49,9 @@ reset_handler:
   /* stack initilization */
   la   x2, _stack_start
 
+  /* No interrupt is taken until mnstatus.NMIE is set. */
+  csrsi CSR_MNSTATUS, MNSTATUS_NMIE
+
 _start:
   .global _start
 
