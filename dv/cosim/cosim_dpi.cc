@@ -39,6 +39,13 @@ void riscv_cosim_set_nmi_int(Cosim *cosim, svBit nmi_int) {
 
   cosim->set_nmi_int(nmi_int);
 }
+
+void riscv_cosim_set_nmip(Cosim *cosim, svBit nmip) {
+  assert(cosim);
+
+  cosim->set_nmip(nmip);
+}
+
 void riscv_cosim_set_debug_req(Cosim *cosim, svBit debug_req) {
   assert(cosim);
 
