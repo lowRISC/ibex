@@ -305,6 +305,7 @@ module core_ibex_tb_top;
       = dut.u_ibex_top.u_ibex_core.id_stage_i.controller_i.illegal_insn_d;
   assign dut_if.dret             = dut.u_ibex_top.u_ibex_core.id_stage_i.controller_i.dret_insn;
   assign dut_if.mret             = dut.u_ibex_top.u_ibex_core.id_stage_i.controller_i.mret_insn;
+  assign dut_if.mnret            = dut.u_ibex_top.u_ibex_core.id_stage_i.controller_i.mnret_insn;
   assign dut_if.reset            = ~rst_n;
   assign dut_if.ic_tag_req       = dut.u_ibex_top.ic_tag_req;
   assign dut_if.ic_tag_write     = dut.u_ibex_top.ic_tag_write;
