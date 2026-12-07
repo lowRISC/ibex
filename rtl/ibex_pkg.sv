@@ -669,7 +669,9 @@ package ibex_pkg;
     CSR_HPMCOUNTER30H  = 12'hC9E,
     CSR_HPMCOUNTER31H  = 12'hC9F,
     CSR_CPUCTRLSTS     = 12'h7C0,
-    CSR_SECURESEED     = 12'h7C1
+    CSR_SECURESEED     = 12'h7C1,
+    // Custom read-only CSR with the fault address of the internal NMI
+    CSR_MNVAL          = 12'hFC0
   } csr_num_e;
 
   // CSR pmp-related offsets

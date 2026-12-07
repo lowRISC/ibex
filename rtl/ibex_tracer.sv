@@ -495,6 +495,7 @@ module ibex_tracer import ibex_cheriot_pkg::*; import ibex_pkg::*; (
       12'd3009: return "mshwm";
       12'd3010: return "mshwmb";
       12'd3012: return "cdbgctrl";
+      12'd4032: return "mnval";
       default: return $sformatf("0x%x", csr_addr);
     endcase
   endfunction

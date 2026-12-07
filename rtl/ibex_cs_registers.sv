@@ -296,6 +296,8 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   logic        mnepc_en;
   exc_cause_t  mncause_q, mncause_d;
   logic        mncause_en;
+  logic [31:0] mnval_q;
+  logic        mnval_en;
 
   // PMP Signals
   logic [31:0]                 pmp_addr_rdata  [PMP_MAX_REGIONS];
@@ -512,6 +514,9 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
       CSR_MNCAUSE: csr_rdata_int = {mncause_q.irq_ext | mncause_q.irq_int,
                                     mncause_q.irq_int ? {26{1'b1}} : 26'b0,
                                     mncause_q.lower_cause[4:0]};
+
+      // mnval: fault address of the internal NMI, 0 for the external NMI (read-only)
+      CSR_MNVAL: csr_rdata_int = mnval_q;
 
       CSR_MNSTATUS: begin
         csr_rdata_int                                                       = '0;
@@ -772,6 +777,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
     mnscratch_en = 1'b0;
     mnepc_en     = 1'b0;
     mnepc_d      = {csr_wdata_int[31:1], 1'b0};
+    mnval_en     = 1'b0;
     mncause_en   = 1'b0;
     mncause_d    = '{irq_ext :    csr_wdata_int[31:30] == 2'b10,
                      irq_int :    csr_wdata_int[31:30] == 2'b11,
@@ -963,6 +969,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
           mnepc_d         = exception_pc;
           mncause_en      = 1'b1;
           mncause_d       = csr_mcause_i;
+          mnval_en        = 1'b1;
           mnstatus_en     = 1'b1;
           mnstatus_d.nmie = 1'b0; // mask all interrupts
           mnstatus_d.mnpp = priv_lvl_q;
@@ -1359,6 +1366,20 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
     .wr_data_i ({mncause_d}),
     .wr_en_i   (mncause_en),
     .rd_data_o (mncause_q),
+    .rd_error_o()
+  );
+
+  // MNVAL
+  ibex_csr #(
+    .Width     (32),
+    .ShadowCopy(1'b0),
+    .ResetValue('0)
+  ) u_mnval_csr (
+    .clk_i     (clk_i),
+    .rst_ni    (rst_ni),
+    .wr_data_i (csr_mtval_i),
+    .wr_en_i   (mnval_en),
+    .rd_data_o (mnval_q),
     .rd_error_o()
   );
 

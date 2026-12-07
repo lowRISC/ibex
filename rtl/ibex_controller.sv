@@ -183,7 +183,7 @@ module ibex_controller import ibex_pkg::*; #(
 
   logic                     irq_nm;
   logic                     irq_nm_int;
-  logic [31:0]              irq_nm_int_mtval;
+  logic [31:0]              irq_nm_int_mnval;
   ibex_pkg::nmi_int_cause_e irq_nm_int_cause;
 
 
@@ -437,7 +437,7 @@ module ibex_controller import ibex_pkg::*; #(
     // within this generate block.
     assign irq_nm_int       = mem_resp_intg_err_irq_pending_q;
     assign irq_nm_int_cause = NMI_INT_CAUSE_ECC;
-    assign irq_nm_int_mtval = mem_resp_intg_err_addr_q;
+    assign irq_nm_int_mnval = mem_resp_intg_err_addr_q;
   end else begin : g_no_intg_irq_int
     logic unused_mem_resp_intg_err_i;
 
@@ -446,7 +446,7 @@ module ibex_controller import ibex_pkg::*; #(
     // No integrity checking on incoming load data so no internal interrupts
     assign irq_nm_int       = 1'b0;
     assign irq_nm_int_cause = nmi_int_cause_e'(0);
-    assign irq_nm_int_mtval = '0;
+    assign irq_nm_int_mnval = '0;
   end
 
 
@@ -746,8 +746,10 @@ module ibex_controller import ibex_pkg::*; #(
               irq_nm_ext_i ? ExcCauseIrqNm :
                              '{irq_ext: 1'b0, irq_int: 1'b1, lower_cause: irq_nm_int_cause};
 
+            // An NMI writes mnval instead of mtval: the faulting address for the internal NMI
+            // and 0 for the external NMI.
             if (irq_nm_int & !irq_nm_ext_i) begin
-              csr_mtval_o = irq_nm_int_mtval;
+              csr_mtval_o = irq_nm_int_mnval;
             end
           end else if (irqs_i.irq_fast != 15'b0) begin
             // generate exception cause ID from fast interrupt ID:
