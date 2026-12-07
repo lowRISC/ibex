@@ -15,4 +15,8 @@
 #define TIMER_MTIMECMP 0x8
 #define TIMER_MTIMECMPH 0xC
 
+// Given by address as older assemblers do not know mnstatus
+#define CSR_MNSTATUS 0x744
+#define MNSTATUS_NMIE 0x8
+
 #endif  // SIMPLE_SYSTEM_REGS_H__
