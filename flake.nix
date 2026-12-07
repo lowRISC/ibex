@@ -124,8 +124,8 @@
           src = pkgsCompat.fetchFromGitHub {
             owner = "lowRISC";
             repo = "riscv-isa-sim";
-            rev = "4b97396656485a129119deaec2ba35e5bf354841";
-            sha256 = "sha256-oF2poKMYoYXytqo/t6eqngJgrr4WFHvKj/cKsGQ88DQ=";
+            rev = "3692abde6aa79e96eeeb641870476bc4af4c7c5b";
+            sha256 = "sha256-qMacuJ6LNzVlqF1P6WXFQw7BqGcDFlqHAN3m3+tsGQ0=";
           };
           configureFlags = (prev.configureFlags or []) ++ ["--enable-commitlog" "--enable-misaligned"];
           # Statically embed libstdc++ and libgcc so the .so carries no
