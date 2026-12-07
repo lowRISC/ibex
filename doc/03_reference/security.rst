@@ -105,6 +105,8 @@ Extra signals are available alongside the instruction and data side memory chann
 When the MemECC parameter is set, incoming data will be checked against the supplied checkbits.
 An :ref:`internal interrupt<internal-interrupts>` will be generated and a bus major alert signalled if there is a mismatch.
 Where load data has bad checkbits the write to the load's destination register will be suppressed.
+The internal interrupt is an NMI, so it is only taken once ``mnstatus``.NMIE is set (see :ref:`resumable-nmi`).
+Until then only the alert and the suppressed register write show the error, so boot code should set NMIE as soon as ``mtvec`` is valid.
 Write data can be checked against the supplied checkbits at its destination to confirm integrity.
 
 Register file ECC
@@ -165,7 +167,7 @@ If the gated clock did not toggle although it was enabled, an internal major ale
 Shadow CSRs
 -----------
 
-Certain critical CSRs (`mstatus`, `mtvec`, `cpuctrl`, `pmpcfg` and `pmpaddr`) have extra glitch detection enabled.
+Certain critical CSRs (`mstatus`, `mnstatus`, `mtvec`, `cpuctrl`, `pmpcfg` and `pmpaddr`) have extra glitch detection enabled.
 This creates a second copy of the register which stores a complemented version of the main CSR data.
 A constant check is made that the two copies are consistent, and an internal major alert is signalled if not.
 Note that this feature is not currently used when the SecureIbex parameter is set due to overlap with dual core lockstep.
