@@ -45,6 +45,7 @@ interface core_ibex_dut_probe_if(input logic clk);
   logic                              csr_save_cause;
   ibex_pkg::exc_cause_t              exc_cause;
   logic                              wb_exception;
+  ibex_pkg::crash_dump_t             crash_dump;
 
   always @(posedge clk or posedge reset) begin
     if (reset) begin
@@ -91,6 +92,8 @@ interface core_ibex_dut_probe_if(input logic clk);
     input rf_write_wb;
     input sync_exc_seen;
     input irq_exc_seen;
+    input csr_save_cause;
+    input exc_cause;
     input wb_exception;
   endclocking
 

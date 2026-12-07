@@ -2204,3 +2204,83 @@ class core_ibex_debug_halt_once_test extends core_ibex_base_test;
   endtask
 
 endclass
+
+// Bench for the directed resumable NMI tests. Raises the NMI each time the program sleeps in WFI
+// and drops it once the NMI is taken. With +enable_debug_seq=1 it first sends one halt request,
+// when the program reports INITIALIZED. With +expect_intg_err=1 the program causes integrity
+// errors, so alerts are expected.
+//
+// The program reports mnepc and mnval on each NMI entry and mepc and mtval on each exception
+// entry. The crash dump must show the values of the trap taken last.
+class core_ibex_nmi_directed_test extends core_ibex_base_test;
+
+  `uvm_component_utils(core_ibex_nmi_directed_test)
+  `uvm_component_new
+
+  virtual task send_stimulus();
+    bit expect_intg_err;
+
+    `DV_CHECK_FATAL(cfg.enable_irq_nmi_seq, "Needs +enable_irq_nmi_seq=1")
+    void'($value$plusargs("expect_intg_err=%0d", expect_intg_err));
+    if (expect_intg_err) begin
+      `DV_ASSERT_CTRL_REQ("tb_no_alerts_triggered", 1'b0)
+    end
+
+    fork
+      super.send_stimulus();
+      begin
+        if (cfg.enable_debug_seq) begin
+          check_next_core_status(INITIALIZED, "Program did not report INITIALIZED", 10000);
+          // No extra hold: the request still waits for debug mode and RVFI, then drops before DRET
+          vseq.debug_seq_single_h.drop_delay = 0;
+          vseq.start_debug_single_seq();
+        end
+        fork
+          drive_nmi();
+          check_crash_dump();
+        join
+      end
+    join_none
+  endtask
+
+  virtual task drive_nmi();
+    forever begin
+      wait (dut_vif.dut_cb.wfi === 1'b1);
+      wait (dut_vif.dut_cb.core_sleep === 1'b1);
+      // No delay: raise the NMI as soon as the core sleeps
+      vseq.irq_raise_nmi_seq_h.max_delay = 0;
+      vseq.start_nmi_raise_seq();
+      // The NMI can stay pending for a while, e.g. while mnstatus.NMIE is clear. Only drop it
+      // after the clock edge that takes it.
+      do begin
+        @(dut_vif.dut_cb);
+      end while (!(dut_vif.dut_cb.csr_save_cause === 1'b1 &&
+                   (dut_vif.dut_cb.exc_cause.irq_int ||
+                    dut_vif.dut_cb.exc_cause == ExcCauseIrqNm)));
+      vseq.start_irq_drop_seq();
+    end
+  endtask
+
+  virtual task check_crash_dump();
+    bit [11:0] csr_addr;
+    forever begin
+      wait_for_mem_txn(cfg.signature_addr, WRITE_CSR);
+      csr_addr       = signature_data_q.pop_front();
+      signature_data = signature_data_q.pop_front();
+      case (csr_addr)
+        CSR_MNEPC, CSR_MEPC: begin
+          `DV_CHECK_EQ_FATAL(dut_vif.crash_dump.exception_pc, signature_data,
+                             $sformatf("Crash dump exception_pc is not CSR 0x%0x", csr_addr))
+        end
+        CSR_MNVAL, CSR_MTVAL: begin
+          `DV_CHECK_EQ_FATAL(dut_vif.crash_dump.exception_addr, signature_data,
+                             $sformatf("Crash dump exception_addr is not CSR 0x%0x", csr_addr))
+        end
+        default: begin
+          `uvm_fatal(`gfn, $sformatf("Program reported unexpected CSR 0x%0x", csr_addr))
+        end
+      endcase
+    end
+  endtask
+
+endclass
