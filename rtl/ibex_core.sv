@@ -369,11 +369,10 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   logic           dummy_instr_wb;
 
   // Interrupts
-  logic        nmi_mode;
   irqs_t       irqs;
   logic        csr_mstatus_mie;
   logic        csr_mnstatus_nmie;
-  logic [31:0] csr_mepc, csr_depc;
+  logic [31:0] csr_mepc, csr_mnepc, csr_depc;
 
   // PMP signals
   logic [PMP_ADDR_MSB:0]  csr_pmp_addr [PMPNumRegions];
@@ -386,8 +385,10 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   logic        csr_save_id;
   logic        csr_save_wb;
   logic        csr_restore_mret_id;
+  logic        csr_restore_mnret_id;
   logic        csr_restore_dret_id;
   logic        csr_save_cause;
+  logic        csr_save_nmi;
   logic        csr_mepcc_clrtag;
   logic        csr_mtvec_init;
   logic [31:0] csr_mtvec;
@@ -616,6 +617,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
 
     // CSRs
     .csr_mepc_i      (csr_mepc),  // exception return address
+    .csr_mnepc_i     (csr_mnepc),  // NMI return address
     .csr_depc_i      (csr_depc),  // debug return address
     .csr_mtvec_i     (csr_mtvec),  // trap-vector base address
     .csr_mtvec_init_o(csr_mtvec_init),
@@ -740,23 +742,25 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .multdiv_ready_id_o      (multdiv_ready_id),
 
     // CSR ID/EX
-    .csr_access_o         (csr_access),
-    .csr_op_o             (csr_op),
-    .csr_addr_o           (csr_addr),
-    .csr_op_en_o          (csr_op_en),
-    .csr_save_if_o        (csr_save_if),  // control signal to save PC
-    .csr_save_id_o        (csr_save_id),  // control signal to save PC
-    .csr_save_wb_o        (csr_save_wb),  // control signal to save PC
-    .csr_restore_mret_id_o(csr_restore_mret_id),  // restore mstatus upon MRET
-    .csr_restore_dret_id_o(csr_restore_dret_id),  // restore mstatus upon MRET
-    .csr_save_cause_o     (csr_save_cause),
-    .csr_mepcc_clrtag_o   (csr_mepcc_clrtag),
-    .csr_mtval_o          (csr_mtval),
-    .priv_mode_i          (priv_mode_id),
-    .csr_mstatus_tw_i     (csr_mstatus_tw),
-    .illegal_csr_insn_i   (illegal_csr_insn_id),
-    .data_ind_timing_i    (data_ind_timing),
-    .csr_pcc_perm_sr_i    (pcc_cap_r.perms.SR),
+    .csr_access_o          (csr_access),
+    .csr_op_o              (csr_op),
+    .csr_addr_o            (csr_addr),
+    .csr_op_en_o           (csr_op_en),
+    .csr_save_if_o         (csr_save_if),  // control signal to save PC
+    .csr_save_id_o         (csr_save_id),  // control signal to save PC
+    .csr_save_wb_o         (csr_save_wb),  // control signal to save PC
+    .csr_restore_mret_id_o (csr_restore_mret_id),  // restore mstatus upon MRET
+    .csr_restore_mnret_id_o(csr_restore_mnret_id),  // restore mnstatus upon MNRET
+    .csr_restore_dret_id_o (csr_restore_dret_id),  // restore mstatus upon MRET
+    .csr_save_cause_o      (csr_save_cause),
+    .csr_save_nmi_o        (csr_save_nmi),
+    .csr_mepcc_clrtag_o    (csr_mepcc_clrtag),
+    .csr_mtval_o           (csr_mtval),
+    .priv_mode_i           (priv_mode_id),
+    .csr_mstatus_tw_i      (csr_mstatus_tw),
+    .illegal_csr_insn_i    (illegal_csr_insn_id),
+    .data_ind_timing_i     (data_ind_timing),
+    .csr_pcc_perm_sr_i     (pcc_cap_r.perms.SR),
 
     // LSU
     .lsu_req_o     (rv32_lsu_req),  // to load store unit
@@ -784,7 +788,6 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .irq_pending_i      (irq_pending_o),
     .irqs_i             (irqs),
     .irq_nm_i           (irq_nm_i),
-    .nmi_mode_o         (nmi_mode),
 
     // Debug Signal
     .debug_mode_o         (debug_mode),
@@ -1502,13 +1505,13 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .irq_timer_i        (irq_timer_i),
     .irq_external_i     (irq_external_i),
     .irq_fast_i         (irq_fast_i),
-    .nmi_mode_i         (nmi_mode),
     .irq_pending_o      (irq_pending_o),
     .irqs_o             (irqs),
     .csr_mstatus_mie_o  (csr_mstatus_mie),
     .csr_mnstatus_nmie_o(csr_mnstatus_nmie),
     .csr_mstatus_tw_o   (csr_mstatus_tw),
     .csr_mepc_o         (csr_mepc),
+    .csr_mnepc_o        (csr_mnepc),
     .csr_mtval_o        (crash_dump_mtval),
 
     // PMP
@@ -1541,16 +1544,18 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .ic_scr_key_valid_i   (ic_scr_key_valid_i),
     .mcounteren_writable_i(mcounteren_writable_i),
 
-    .csr_save_if_i     (csr_save_if),
-    .csr_save_id_i     (csr_save_id),
-    .csr_save_wb_i     (csr_save_wb),
-    .csr_restore_mret_i(csr_restore_mret_id),
-    .csr_restore_dret_i(csr_restore_dret_id),
-    .csr_save_cause_i  (csr_save_cause),
-    .csr_mepcc_clrtag_i(csr_mepcc_clrtag),
-    .csr_mcause_i      (exc_cause),
-    .csr_mtval_i       (csr_mtval),
-    .illegal_csr_insn_o(illegal_csr_insn_id),
+    .csr_save_if_i      (csr_save_if),
+    .csr_save_id_i      (csr_save_id),
+    .csr_save_wb_i      (csr_save_wb),
+    .csr_restore_mret_i (csr_restore_mret_id),
+    .csr_restore_mnret_i(csr_restore_mnret_id),
+    .csr_restore_dret_i (csr_restore_dret_id),
+    .csr_save_cause_i   (csr_save_cause),
+    .csr_save_nmi_i     (csr_save_nmi),
+    .csr_mepcc_clrtag_i (csr_mepcc_clrtag),
+    .csr_mcause_i       (exc_cause),
+    .csr_mtval_i        (csr_mtval),
+    .illegal_csr_insn_o (illegal_csr_insn_id),
 
     .double_fault_seen_o,
 
@@ -1935,10 +1940,9 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   // altering the names or meanings of these signals or this comment please adjust the documentation
   // appropriately.
   assign new_debug_req = (debug_req_i & ~debug_mode);
-  assign new_nmi = irq_nm_i & ~nmi_mode & csr_mnstatus_nmie & ~debug_mode;
-  assign new_nmi_int = id_stage_i.controller_i.irq_nm_int & ~nmi_mode & csr_mnstatus_nmie &
-                       ~debug_mode;
-  assign new_irq = irq_pending_o & (csr_mstatus_mie || (priv_mode_id == PRIV_LVL_U)) & ~nmi_mode &
+  assign new_nmi = irq_nm_i & csr_mnstatus_nmie & ~debug_mode;
+  assign new_nmi_int = id_stage_i.controller_i.irq_nm_int & csr_mnstatus_nmie & ~debug_mode;
+  assign new_irq = irq_pending_o & (csr_mstatus_mie || (priv_mode_id == PRIV_LVL_U)) &
                    csr_mnstatus_nmie & ~debug_mode;
 
   always_ff @(posedge clk_i or negedge rst_ni) begin

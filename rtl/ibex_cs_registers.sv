@@ -83,12 +83,12 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   input  logic                 irq_timer_i,
   input  logic                 irq_external_i,
   input  logic [14:0]          irq_fast_i,
-  input  logic                 nmi_mode_i,
   output logic                 irq_pending_o,          // interrupt request pending
   output ibex_pkg::irqs_t      irqs_o,                 // interrupt requests qualified with mie
   output logic                 csr_mstatus_mie_o,
   output logic                 csr_mnstatus_nmie_o,
   output logic [31:0]          csr_mepc_o,
+  output logic [31:0]          csr_mnepc_o,
   output logic [31:0]          csr_mtval_o,
 
   // PMP
@@ -127,8 +127,10 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   input  logic                 csr_save_id_i,
   input  logic                 csr_save_wb_i,
   input  logic                 csr_restore_mret_i,
+  input  logic                 csr_restore_mnret_i,
   input  logic                 csr_restore_dret_i,
   input  logic                 csr_save_cause_i,
+  input  logic                 csr_save_nmi_i,
   input  logic                 csr_mepcc_clrtag_i,
   input  ibex_pkg::exc_cause_t csr_mcause_i,
   input  logic [31:0]          csr_mtval_i,
@@ -210,11 +212,6 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   } status_t;
 
   typedef struct packed {
-    logic      mpie;
-    priv_lvl_e mpp;
-  } status_stk_t;
-
-  typedef struct packed {
     logic      nmie;
     priv_lvl_e mnpp;
   } mnstatus_t;
@@ -289,13 +286,6 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   logic [31:0]  cdbg_ctrl_q;
   logic         cdbg_ctrl_en;
   decoded_cap_t pcc_cap_q, pcc_cap_d;
-
-  // CSRs for recoverable NMIs
-  // NOTE: these CSRS are nonstandard, see https://github.com/riscv/riscv-isa-manual/issues/261
-  status_stk_t mstack_q, mstack_d;
-  logic        mstack_en;
-  logic [31:0] mstack_epc_q, mstack_epc_d;
-  exc_cause_t  mstack_cause_q, mstack_cause_d;
 
   // CSRs for resumable NMIs (Smrnmi)
   mnstatus_t   mnstatus_q, mnstatus_d;
@@ -787,12 +777,6 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
                      irq_int :    csr_wdata_int[31:30] == 2'b11,
                      lower_cause: csr_wdata_int[4:0]};
 
-    mstack_en      = 1'b0;
-    mstack_d.mpie  = mstatus_q.mpie;
-    mstack_d.mpp   = mstatus_q.mpp;
-    mstack_epc_d   = mepc_q;
-    mstack_cause_d = mcause_q;
-
     mcountinhibit_we = 1'b0;
     mcounteren_we    = 1'b0;
     mhpmcounter_we   = '0;
@@ -972,6 +956,16 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
           dcsr_en      = 1'b1;
           depc_d       = exception_pc;
           depc_en      = 1'b1;
+        end else if (csr_save_nmi_i) begin
+          // Resumable NMI entry only writes the Smrnmi CSRs, the regular trap state is preserved.
+          // NMIs are never taken in debug mode.
+          mnepc_en        = 1'b1;
+          mnepc_d         = exception_pc;
+          mncause_en      = 1'b1;
+          mncause_d       = csr_mcause_i;
+          mnstatus_en     = 1'b1;
+          mnstatus_d.nmie = 1'b0; // mask all interrupts
+          mnstatus_d.mnpp = priv_lvl_q;
         end else if (!debug_mode_i) begin
           // Exceptions do not update CSRs in debug mode, so ony write these CSRs if we're not in
           // debug mode.
@@ -986,8 +980,6 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
           mepc_d         = exception_pc;
           mcause_en      = 1'b1;
           mcause_d       = csr_mcause_i;
-          // save previous status for recoverable NMI
-          mstack_en      = 1'b1;
 
           if (!(mcause_d.irq_ext || mcause_d.irq_int)) begin
             // SEC_CM: EXCEPTION.CTRL_FLOW.LOCAL_ESC
@@ -1021,20 +1013,20 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
         cpuctrlsts_part_we              = 1'b1;
         cpuctrlsts_part_d.sync_exc_seen = 1'b0;
 
-        if (nmi_mode_i) begin
-          // when returning from an NMI restore state from mstack CSR
-          mstatus_d.mpie = mstack_q.mpie;
-          mstatus_d.mpp  = mstack_q.mpp;
-          mepc_en        = 1'b1;
-          mepc_d         = mstack_epc_q;
-          mcause_en      = 1'b1;
-          mcause_d       = mstack_cause_q;
-        end else begin
-          // otherwise just set mstatus.MPIE/MPP
-          mstatus_d.mpie = 1'b1;
-          mstatus_d.mpp  = PRIV_LVL_U;
-        end
+        mstatus_d.mpie = 1'b1;
+        mstatus_d.mpp  = PRIV_LVL_U;
       end // csr_restore_mret_i
+
+      csr_restore_mnret_i: begin // MNRET
+        priv_lvl_d      = mnstatus_q.mnpp;
+        mnstatus_en     = 1'b1;
+        mnstatus_d.nmie = 1'b1; // re-enable interrupts
+
+        if (mnstatus_q.mnpp != PRIV_LVL_M) begin
+          mstatus_en     = 1'b1;
+          mstatus_d.mprv = 1'b0;
+        end
+      end // csr_restore_mnret_i
 
       default:;
     endcase
@@ -1084,6 +1076,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
 
   // directly output some registers
   assign csr_mepc_o  = mepc_q;
+  assign csr_mnepc_o = mnepc_q;
   assign csr_depc_o  = depc_q;
   assign csr_mtvec_o = mtvec_q;
   assign csr_mtval_o = mtval_q;
@@ -1366,49 +1359,6 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
     .wr_data_i ({mncause_d}),
     .wr_en_i   (mncause_en),
     .rd_data_o (mncause_q),
-    .rd_error_o()
-  );
-
-  // MSTACK
-  localparam status_stk_t MSTACK_RESET_VAL = '{mpie: 1'b1, mpp: PRIV_LVL_U};
-  ibex_csr #(
-    .Width     ($bits(status_stk_t)),
-    .ShadowCopy(1'b0),
-    .ResetValue({MSTACK_RESET_VAL})
-  ) u_mstack_csr (
-    .clk_i     (clk_i),
-    .rst_ni    (rst_ni),
-    .wr_data_i ({mstack_d}),
-    .wr_en_i   (mstack_en),
-    .rd_data_o (mstack_q),
-    .rd_error_o()
-  );
-
-  // MSTACK_EPC
-  ibex_csr #(
-    .Width     (32),
-    .ShadowCopy(1'b0),
-    .ResetValue('0)
-  ) u_mstack_epc_csr (
-    .clk_i     (clk_i),
-    .rst_ni    (rst_ni),
-    .wr_data_i (mstack_epc_d),
-    .wr_en_i   (mstack_en),
-    .rd_data_o (mstack_epc_q),
-    .rd_error_o()
-  );
-
-  // MSTACK_CAUSE
-  ibex_csr #(
-    .Width     ($bits(exc_cause_t)),
-    .ShadowCopy(1'b0),
-    .ResetValue('0)
-  ) u_mstack_cause_csr (
-    .clk_i     (clk_i),
-    .rst_ni    (rst_ni),
-    .wr_data_i (mstack_cause_d),
-    .wr_en_i   (mstack_en),
-    .rd_data_o (mstack_cause_q),
     .rd_error_o()
   );
 
@@ -2140,7 +2090,6 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
     logic [31:0]  mtdc_data;
     cap_t         mscratchc_cap;
     logic [31:0]  mscratchc_data;  // note this is separate from legacy mscratch
-    cap_t         mstack_epc_cap_q;
 
 
     logic mtdc_en_cheriot, mscratchc_en_cheriot;
@@ -2256,24 +2205,12 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
                              (cheriot_csr_addr_i == CHERIOT_SCR_MEPCC) &&
                              (cheriot_csr_op_i == CHERIOT_CSR_RW);
 
-    // Shadow capability for the mstack EPC so NMI return can restore a tagged mepc_cap.
-    always_ff @(posedge clk_i or negedge rst_ni) begin
-      if (!rst_ni) begin
-        mstack_epc_cap_q <= NULL_CAP;
-      end else if (mstack_en) begin
-        mstack_epc_cap_q <= mepc_cap;
-      end
-    end
-
     always_ff @(posedge clk_i or negedge rst_ni) begin
       if (!rst_ni) begin
         mepc_cap <= ROOT_CAP_TX;
       end else if ((cheriot_enable_i == IbexMuBiOn) && csr_save_cause_i && ~debug_csr_save_i &&
-                   ~debug_mode_i) begin
+                   ~csr_save_nmi_i && ~debug_mode_i) begin
         mepc_cap <= pcc_exc_cap;
-      end else if ((cheriot_enable_i == IbexMuBiOn) && csr_restore_mret_i && nmi_mode_i) begin
-        // Restore the full capability saved before the NMI.
-        mepc_cap <= mstack_epc_cap_q;
       end else if (mepc_en_cheriot) begin
         mepc_cap <= cheriot_csr_wcap_i;
       end

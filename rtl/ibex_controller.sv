@@ -27,6 +27,7 @@ module ibex_controller import ibex_pkg::*; #(
   input  logic                  illegal_insn_i,          // decoder has an invalid instr
   input  logic                  ecall_insn_i,            // decoder has ECALL instr
   input  logic                  mret_insn_i,             // decoder has MRET instr
+  input  logic                  mnret_insn_i,            // decoder has MNRET instr
   input  logic                  dret_insn_i,             // decoder has DRET instr
   input  logic                  wfi_insn_i,              // decoder has WFI instr
   input  logic                  ebrk_insn_i,             // decoder has EBREAK instr
@@ -90,7 +91,6 @@ module ibex_controller import ibex_pkg::*; #(
   input  ibex_pkg::irqs_t       irqs_i,                  // interrupt requests qualified with
                                                          // mie CSR
   input  logic                  irq_nm_ext_i,            // non-maskable interrupt
-  output logic                  nmi_mode_o,              // core executing NMI handler
 
   // debug signals
   input  logic                  debug_req_i,
@@ -107,8 +107,10 @@ module ibex_controller import ibex_pkg::*; #(
   output logic                  csr_save_id_o,
   output logic                  csr_save_wb_o,
   output logic                  csr_restore_mret_id_o,
+  output logic                  csr_restore_mnret_id_o,
   output logic                  csr_restore_dret_id_o,
   output logic                  csr_save_cause_o,
+  output logic                  csr_save_nmi_o,          // trap taken is a resumable NMI
   output logic                  csr_mepcc_clrtag_o,
 
   output logic [31:0]           csr_mtval_o,
@@ -138,7 +140,6 @@ module ibex_controller import ibex_pkg::*; #(
 
   ctrl_fsm_e ctrl_fsm_cs, ctrl_fsm_ns;
 
-  logic nmi_mode_q, nmi_mode_d;
   logic debug_mode_q, debug_mode_d;
   dbg_cause_e debug_cause_d, debug_cause_q;
   logic load_err_q, load_err_d;
@@ -191,6 +192,7 @@ module ibex_controller import ibex_pkg::*; #(
 
   logic ecall_insn;
   logic mret_insn;
+  logic mnret_insn;
   logic dret_insn;
   logic wfi_insn;
   logic ebrk_insn;
@@ -228,6 +230,7 @@ module ibex_controller import ibex_pkg::*; #(
   // Decoder doesn't take instr_valid into account, factor it in here.
   assign ecall_insn      = ecall_insn_i      & instr_valid_i;
   assign mret_insn       = mret_insn_i       & instr_valid_i;
+  assign mnret_insn      = mnret_insn_i      & instr_valid_i;
   assign dret_insn       = dret_insn_i       & instr_valid_i;
   assign wfi_insn        = wfi_insn_i        & instr_valid_i;
   assign ebrk_insn       = ebrk_insn_i       & instr_valid_i;
@@ -236,7 +239,8 @@ module ibex_controller import ibex_pkg::*; #(
   assign cheriot_ex_err    = cheriot_ex_err_i & instr_is_cheriot_i & instr_valid_i;
 
   if (BaseIsa == BaseIsaRV32IorCHERIoT) begin : g_cheriot_asr_err
-    assign mret_cheriot_asr_err = (cheriot_enable_i == IbexMuBiOn) & ~csr_pcc_perm_sr_i & mret_insn;
+    assign mret_cheriot_asr_err = (cheriot_enable_i == IbexMuBiOn) & ~csr_pcc_perm_sr_i
+                              & (mret_insn | mnret_insn);
     assign csr_cheriot_asr_err  = (cheriot_enable_i == IbexMuBiOn) & ~csr_pcc_perm_sr_i
                               & instr_valid_i & csr_access_i & ~illegal_insn_i
                               & ~csr_cheriot_always_ok_i;
@@ -289,7 +293,7 @@ module ibex_controller import ibex_pkg::*; #(
   assign special_req_flush_only = wfi_insn | csr_pipe_flush;
 
   // These special requests cause a change in PC
-  assign special_req_pc_change = mret_insn | dret_insn | exc_req_d | exc_req_wb;
+  assign special_req_pc_change = mret_insn | mnret_insn | dret_insn | exc_req_d | exc_req_wb;
 
   // generic special request signal, applies to all instructions
   assign special_req = special_req_pc_change | special_req_flush_only;
@@ -396,10 +400,6 @@ module ibex_controller import ibex_pkg::*; #(
     logic        mem_resp_intg_err_irq_pending_q, mem_resp_intg_err_irq_pending_d;
     logic [31:0] mem_resp_intg_err_addr_q, mem_resp_intg_err_addr_d;
     logic        mem_resp_intg_err_irq_set, mem_resp_intg_err_irq_clear;
-    logic        entering_nmi;
-
-    assign entering_nmi = nmi_mode_d & ~nmi_mode_q;
-
     // Load integrity error internal interrupt
     always_comb begin
       mem_resp_intg_err_addr_d        = mem_resp_intg_err_addr_q;
@@ -409,7 +409,7 @@ module ibex_controller import ibex_pkg::*; #(
       if (mem_resp_intg_err_irq_pending_q) begin
         // Clear ECC error interrupt when it is handled. External NMI takes a higher priority so
         // don't clear the ECC error interrupt if an external NMI is present.
-        if (entering_nmi & !irq_nm_ext_i) begin
+        if (csr_save_nmi_o & !irq_nm_ext_i) begin
           mem_resp_intg_err_irq_clear = 1'b1;
         end
       end else if (mem_resp_intg_err_i) begin
@@ -495,12 +495,11 @@ module ibex_controller import ibex_pkg::*; #(
 
   // Interrupts including NMI are ignored,
   // - while in debug mode,
-  // - while in NMI mode (nested NMIs are not supported, NMI has highest priority and
+  // - while mnstatus.NMIE is clear (nested NMIs are not supported, NMI has highest priority and
   //   cannot be interrupted by regular interrupts),
-  // - while mnstatus.NMIE is clear,
   // - while single stepping.
   // - while the atomic committing instructions of a Zcmp sequence.
-  assign handle_irq = ~debug_mode_q & ~debug_single_step_i & ~nmi_mode_q & csr_mnstatus_nmie_i &
+  assign handle_irq = ~debug_mode_q & ~debug_single_step_i & csr_mnstatus_nmie_i &
       (irq_nm | (irq_pending_i & irq_enabled)) &
       !(instr_gets_expanded_i == INSTR_EXPANDED_COMMIT);
 
@@ -545,16 +544,18 @@ module ibex_controller import ibex_pkg::*; #(
 
   always_comb begin
     // Default values
-    instr_req_o           = 1'b1;
+    instr_req_o            = 1'b1;
 
-    csr_save_if_o         = 1'b0;
-    csr_save_id_o         = 1'b0;
-    csr_save_wb_o         = 1'b0;
-    csr_restore_mret_id_o = 1'b0;
-    csr_restore_dret_id_o = 1'b0;
-    csr_save_cause_o      = 1'b0;
-    csr_mepcc_clrtag_o    = 1'b0;
-    csr_mtval_o           = '0;
+    csr_save_if_o          = 1'b0;
+    csr_save_id_o          = 1'b0;
+    csr_save_wb_o          = 1'b0;
+    csr_restore_mret_id_o  = 1'b0;
+    csr_restore_mnret_id_o = 1'b0;
+    csr_restore_dret_id_o  = 1'b0;
+    csr_save_cause_o       = 1'b0;
+    csr_save_nmi_o         = 1'b0;
+    csr_mepcc_clrtag_o     = 1'b0;
+    csr_mtval_o            = '0;
 
     // The values of pc_mux and exc_pc_mux are only relevant if pc_set is set. Some of the states
     // below always set pc_mux and exc_pc_mux but only set pc_set if certain conditions are met.
@@ -578,7 +579,6 @@ module ibex_controller import ibex_pkg::*; #(
     debug_csr_save_o       = 1'b0;
     debug_mode_d           = debug_mode_q;
     debug_mode_entering_o  = 1'b0;
-    nmi_mode_d             = nmi_mode_q;
 
     perf_tbranch_o         = 1'b0;
     perf_jump_o            = 1'b0;
@@ -740,16 +740,15 @@ module ibex_controller import ibex_pkg::*; #(
           csr_save_cause_o = 1'b1;
 
           // Prioritise interrupts as required by the architecture
-          if (irq_nm && !nmi_mode_q) begin
-            exc_cause_o =
+          if (irq_nm) begin
+            csr_save_nmi_o = 1'b1;
+            exc_cause_o    =
               irq_nm_ext_i ? ExcCauseIrqNm :
                              '{irq_ext: 1'b0, irq_int: 1'b1, lower_cause: irq_nm_int_cause};
 
             if (irq_nm_int & !irq_nm_ext_i) begin
               csr_mtval_o = irq_nm_int_mtval;
             end
-
-            nmi_mode_d  = 1'b1; // enter NMI mode
           end else if (irqs_i.irq_fast != 15'b0) begin
             // generate exception cause ID from fast interrupt ID:
             // - first bit distinguishes interrupts from exceptions,
@@ -962,9 +961,10 @@ module ibex_controller import ibex_pkg::*; #(
             pc_mux_o              = PC_ERET;
             pc_set_o              = 1'b1;
             csr_restore_mret_id_o = 1'b1;
-            if (nmi_mode_q) begin
-              nmi_mode_d          = 1'b0; // exit NMI mode
-            end
+          end else if (mnret_insn) begin
+            pc_mux_o               = PC_MNRET;
+            pc_set_o               = 1'b1;
+            csr_restore_mnret_id_o = 1'b1;
           end else if (dret_insn) begin
             pc_mux_o              = PC_DRET;
             pc_set_o              = 1'b1;
@@ -1011,9 +1011,6 @@ module ibex_controller import ibex_pkg::*; #(
   // signal to CSR when in debug mode
   assign debug_mode_o = debug_mode_q;
 
-  // signal to CSR when in an NMI handler (for nested exception handling)
-  assign nmi_mode_o = nmi_mode_q;
-
   ///////////////////
   // Stall control //
   ///////////////////
@@ -1037,7 +1034,6 @@ module ibex_controller import ibex_pkg::*; #(
   always_ff @(posedge clk_i or negedge rst_ni) begin : update_regs
     if (!rst_ni) begin
       ctrl_fsm_cs             <= RESET;
-      nmi_mode_q              <= 1'b0;
       do_single_step_q        <= 1'b0;
       debug_mode_q            <= 1'b0;
       enter_debug_mode_prio_q <= 1'b0;
@@ -1047,7 +1043,6 @@ module ibex_controller import ibex_pkg::*; #(
       illegal_insn_q          <= 1'b0;
     end else begin
       ctrl_fsm_cs             <= ctrl_fsm_ns;
-      nmi_mode_q              <= nmi_mode_d;
       do_single_step_q        <= do_single_step_d;
       debug_mode_q            <= debug_mode_d;
       enter_debug_mode_prio_q <= enter_debug_mode_prio_d;
