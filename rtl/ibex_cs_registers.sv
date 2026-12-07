@@ -91,7 +91,8 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   input  logic                 nmi_pending_i,
   output logic [31:0]          csr_mepc_o,
   output logic [31:0]          csr_mnepc_o,
-  output logic [31:0]          csr_mtval_o,
+  output logic [31:0]          crash_dump_exception_pc_o,
+  output logic [31:0]          crash_dump_exception_addr_o,
 
   // PMP
   output ibex_pkg::pmp_cfg_t     csr_pmp_cfg_o  [PMPNumRegions],
@@ -300,6 +301,8 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   logic        mncause_en;
   logic [31:0] mnval_q;
   logic        mnval_en;
+  // Last trap taken was an NMI. Not visible to software, selects the crash dump source.
+  logic        last_trap_nmi_q, last_trap_nmi_d;
 
   // PMP Signals
   logic [31:0]                 pmp_addr_rdata  [PMP_MAX_REGIONS];
@@ -792,6 +795,8 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
                      irq_int :    csr_wdata_int[31:30] == 2'b11,
                      lower_cause: csr_wdata_int[4:0]};
 
+    last_trap_nmi_d = last_trap_nmi_q;
+
     mcountinhibit_we = 1'b0;
     mcounteren_we    = 1'b0;
     mhpmcounter_we   = '0;
@@ -984,6 +989,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
           mnstatus_en     = 1'b1;
           mnstatus_d.nmie = 1'b0; // mask all interrupts
           mnstatus_d.mnpp = priv_lvl_q;
+          last_trap_nmi_d = 1'b1;
         end else if (!debug_mode_i) begin
           // Exceptions do not update CSRs in debug mode, so ony write these CSRs if we're not in
           // debug mode.
@@ -998,6 +1004,8 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
           mepc_d         = exception_pc;
           mcause_en      = 1'b1;
           mcause_d       = csr_mcause_i;
+
+          last_trap_nmi_d = 1'b0;
 
           if (!(mcause_d.irq_ext || mcause_d.irq_int)) begin
             // SEC_CM: EXCEPTION.CTRL_FLOW.LOCAL_ESC
@@ -1039,6 +1047,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
         priv_lvl_d      = mnstatus_q.mnpp;
         mnstatus_en     = 1'b1;
         mnstatus_d.nmie = 1'b1; // re-enable interrupts
+        last_trap_nmi_d = 1'b0;
 
         if (mnstatus_q.mnpp != PRIV_LVL_M) begin
           mstatus_en     = 1'b1;
@@ -1056,6 +1065,14 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
       priv_lvl_q     <= PRIV_LVL_M;
     end else begin
       priv_lvl_q     <= priv_lvl_d;
+    end
+  end
+
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      last_trap_nmi_q <= 1'b0;
+    end else begin
+      last_trap_nmi_q <= last_trap_nmi_d;
     end
   end
 
@@ -1097,7 +1114,11 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   assign csr_mnepc_o = mnepc_q;
   assign csr_depc_o  = depc_q;
   assign csr_mtvec_o = mtvec_q;
-  assign csr_mtval_o = mtval_q;
+
+  // The crash dump reports the trap state of the last trap taken, which is the NMI state if that
+  // trap was an NMI.
+  assign crash_dump_exception_pc_o   = last_trap_nmi_q ? mnepc_q : mepc_q;
+  assign crash_dump_exception_addr_o = last_trap_nmi_q ? mnval_q : mtval_q;
 
   assign csr_mshwm_o  = mshwm_q;
   assign csr_mshwmb_o = mshwmb_q;
