@@ -283,6 +283,7 @@ package ibex_pkg;
     PC_JUMP,
     PC_EXC,
     PC_ERET,
+    PC_MNRET,
     PC_DRET,
     PC_BP
   } pc_sel_e;
