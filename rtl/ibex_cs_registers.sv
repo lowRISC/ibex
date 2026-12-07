@@ -298,6 +298,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   logic        mnscratch_en;
   logic [31:0] mnepc_q, mnepc_d;
   logic        mnepc_en;
+  cap_t        mnepc_cap;
   exc_cause_t  mncause_q, mncause_d;
   logic        mncause_en;
   logic [31:0] mnval_q;
@@ -370,6 +371,9 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
 
   logic        mepc_en_combi, mepc_en_cheriot;
   logic [31:0] mepc_d_combi;
+
+  logic        mnepc_en_combi, mnepc_en_cheriot;
+  logic [31:0] mnepc_d_combi;
 
   logic        mtvec_en_combi, mtvec_en_cheriot;
   logic [31:0] mtvec_d_combi;
@@ -516,7 +520,14 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
       // Resumable NMI CSRs (Smrnmi)
       CSR_MNSCRATCH: csr_rdata_int = mnscratch_q;
 
-      CSR_MNEPC: csr_rdata_int = mnepc_q;
+      // mnepc: NMI program counter (replaced by MNEPCC in CHERIoT mode)
+      CSR_MNEPC: begin
+        if ((BaseIsa == BaseIsaRV32IorCHERIoT) && (cheriot_enable_i == IbexMuBiOn)) begin
+          illegal_csr = 1'b1;
+        end else begin
+          csr_rdata_int = mnepc_q;
+        end
+      end
 
       CSR_MNCAUSE: csr_rdata_int = {mncause_q.irq_ext | mncause_q.irq_int,
                                     mncause_q.irq_int ? {26{1'b1}} : 26'b0,
@@ -853,7 +864,9 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
 
         CSR_MNSCRATCH: mnscratch_en = 1'b1;
 
-        CSR_MNEPC: mnepc_en = 1'b1;
+        // disabled for pure cap mode (only allow cap writes)
+        CSR_MNEPC: mnepc_en = ~(BaseIsa == BaseIsaRV32IorCHERIoT)
+                              | (cheriot_enable_i != IbexMuBiOn);
 
         CSR_MNCAUSE: mncause_en = 1'b1;
 
@@ -1374,6 +1387,10 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
     .rd_error_o()
   );
 
+  assign mnepc_en_combi = mnepc_en | mnepc_en_cheriot;
+  assign mnepc_d_combi  = ({32{mnepc_en}} & mnepc_d) |
+                          ({32{mnepc_en_cheriot}} & cheriot_csr_wdata_i);
+
   // MNEPC
   ibex_csr #(
     .Width     (32),
@@ -1382,8 +1399,8 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   ) u_mnepc_csr (
     .clk_i     (clk_i),
     .rst_ni    (rst_ni),
-    .wr_data_i (mnepc_d),
-    .wr_en_i   (mnepc_en),
+    .wr_data_i (mnepc_d_combi),
+    .wr_en_i   (mnepc_en_combi),
     .rd_data_o (mnepc_q),
     .rd_error_o()
   );
@@ -2175,9 +2192,14 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
     logic [31:0]  mtdc_data;
     cap_t         mscratchc_cap;
     logic [31:0]  mscratchc_data;  // note this is separate from legacy mscratch
+    cap_t         mntcc_cap;
+    logic [31:0]  mntcc_data;
+    cap_t         mnscratchc_cap;
+    logic [31:0]  mnscratchc_data; // note this is separate from mnscratch
 
 
     logic mtdc_en_cheriot, mscratchc_en_cheriot;
+    logic mntcc_en_cheriot, mnscratchc_en_cheriot;
 
     always_comb begin
       unique case (cheriot_csr_addr_i)
@@ -2195,6 +2217,21 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
           begin
             cheriot_csr_rdata_o = debug_mode_i ? dscratch1_q : '0;
             cheriot_csr_rcap_o  = debug_mode_i ? dscratch1_cap : NULL_CAP;
+          end
+        CHERIOT_SCR_MNTCC:
+          begin
+            cheriot_csr_rdata_o = mntcc_data;
+            cheriot_csr_rcap_o  = mntcc_cap;
+          end
+        CHERIOT_SCR_MNSCRATCHC:
+          begin
+            cheriot_csr_rdata_o = mnscratchc_data;
+            cheriot_csr_rcap_o  = mnscratchc_cap;
+          end
+        CHERIOT_SCR_MNEPCC:
+          begin
+            cheriot_csr_rdata_o = mnepc_q;
+            cheriot_csr_rcap_o  = mnepc_cap;
           end
         CHERIOT_SCR_MTCC:
           begin
@@ -2301,6 +2338,49 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
       end
     end
 
+    // mnepc extended capability
+    assign mnepc_en_cheriot = cheriot_csr_op_en_i &&
+                              (cheriot_csr_addr_i == CHERIOT_SCR_MNEPCC) &&
+                              (cheriot_csr_op_i == CHERIOT_CSR_RW);
+
+    always_ff @(posedge clk_i or negedge rst_ni) begin
+      if (!rst_ni) begin
+        mnepc_cap <= NULL_CAP;
+      end else if (mnepc_en_cheriot) begin
+        mnepc_cap <= cheriot_csr_wcap_i;
+      end
+    end
+
+    // MNTCC capability
+    assign mntcc_en_cheriot = cheriot_csr_op_en_i &&
+                              (cheriot_csr_addr_i == CHERIOT_SCR_MNTCC) &&
+                              (cheriot_csr_op_i == CHERIOT_CSR_RW);
+
+    always_ff @(posedge clk_i or negedge rst_ni) begin
+      if (!rst_ni) begin
+        mntcc_cap  <= ROOT_CAP_TX;
+        mntcc_data <= 32'h0;
+      end else if (mntcc_en_cheriot) begin
+        mntcc_cap  <= cheriot_csr_wcap_i;
+        mntcc_data <= cheriot_csr_wdata_i;
+      end
+    end
+
+    // MNSCRATCHC capability
+    assign mnscratchc_en_cheriot = cheriot_csr_op_en_i &&
+                                   (cheriot_csr_addr_i == CHERIOT_SCR_MNSCRATCHC) &&
+                                   (cheriot_csr_op_i == CHERIOT_CSR_RW);
+
+    always_ff @(posedge clk_i or negedge rst_ni) begin
+      if (!rst_ni) begin
+        mnscratchc_cap  <= NULL_CAP;
+        mnscratchc_data <= 32'h0;
+      end else if (mnscratchc_en_cheriot) begin
+        mnscratchc_cap  <= cheriot_csr_wcap_i;
+        mnscratchc_data <= cheriot_csr_wdata_i;
+      end
+    end
+
     // MTDC capability
     assign mtdc_en_cheriot = cheriot_csr_op_en_i &&
                            (cheriot_csr_addr_i == CHERIOT_SCR_MTDC) &&
@@ -2391,6 +2471,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
     assign pcc_cap_d  = NULL_DECODED_CAP;
 
     assign mepc_cap      = NULL_CAP;
+    assign mnepc_cap     = NULL_CAP;
     assign mtvec_cap     = NULL_CAP;
     assign depc_cap      = NULL_CAP;
     assign dscratch0_cap = NULL_CAP;
@@ -2398,6 +2479,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
 
     assign mtvec_en_cheriot      = 1'b0;
     assign mepc_en_cheriot       = 1'b0;
+    assign mnepc_en_cheriot      = 1'b0;
     assign depc_en_cheriot       = 1'b0;
     assign dscratch0_en_cheriot  = 1'b0;
     assign dscratch1_en_cheriot  = 1'b0;
@@ -2408,7 +2490,8 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
     assign unused_cheriot_scr_sigs = (^cheriot_csr_addr_i) | (^cheriot_csr_op_i) |
                                      cheriot_csr_op_en_i | (^cheriot_csr_wcap_i) |
                                      csr_mepcc_clrtag_i | cheriot_branch_req_i | (^pcc_cap_i) |
-                                     (^mepc_cap) | (^mtvec_cap) | (^depc_cap) | (^dscratch0_cap) |
+                                     (^mepc_cap) | (^mnepc_cap) | (^mtvec_cap) | (^depc_cap) |
+                                     (^dscratch0_cap) |
                                      (^dscratch1_cap) | (^pcc_cap_d) | (^pcc_cap_q);
   end
 
