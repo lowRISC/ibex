@@ -851,6 +851,8 @@ class core_ibex_debug_intr_basic_test extends core_ibex_base_test;
   bit [ibex_mem_intf_pkg::DATA_WIDTH-1:0] mip;
   bit [ibex_mem_intf_pkg::DATA_WIDTH-1:0] mie;
   bit                                           in_nested_trap;
+  // The interrupt being handled is an NMI, which uses the Smrnmi CSRs and returns with MNRET
+  bit                                           handling_nmi;
 
   virtual task send_stimulus();
     fork
@@ -953,34 +955,42 @@ class core_ibex_debug_intr_basic_test extends core_ibex_base_test;
     check_next_core_status(HANDLING_IRQ, "Core did not jump to vectored interrupt handler", 7500);
     check_priv_mode(PRIV_LVL_M);
     operating_mode = dut_vif.dut_cb.priv_mode;
+    handling_nmi = irq_txn.irq_nm;
+    if (handling_nmi) begin
+      bit [ibex_mem_intf_pkg::DATA_WIDTH-1:0] mnstatus;
+      // An NMI does not write the regular trap CSRs. Its handler reports mnstatus and mncause.
+      wait_for_csr_write(CSR_MNSTATUS, 5000);
+      mnstatus = signature_data;
+      `DV_CHECK_EQ_FATAL(mnstatus[CSR_MNSTATUS_MNPP_BIT_HIGH:CSR_MNSTATUS_MNPP_BIT_LOW],
+                         select_mode(), "Incorrect mnstatus.mnpp")
+      `DV_CHECK_EQ_FATAL(mnstatus[CSR_MNSTATUS_NMIE_BIT], 1'b0,
+                         "mnstatus.nmie was not set to 1'b0 after entering handler")
+      wait_for_csr_write(CSR_MNCAUSE, 10000);
+      `DV_CHECK_EQ_FATAL(signature_data, {1'b1, 26'b0, ExcCauseIrqNm.lower_cause},
+                         "mncause is not the external NMI cause")
+      return;
+    end
     // check mstatus
     wait_for_csr_write(CSR_MSTATUS, 5000);
     mstatus = signature_data;
     `DV_CHECK_EQ_FATAL(mstatus[12:11], select_mode(), "Incorrect mstatus.mpp")
     // mstatus.MPIE must be 1 when trap from M mode otherwise not necessarily be 1
-    // as lower priv modes could trap when mstatus.MPIE is 0, or even nmi interrupt
-    `DV_CHECK_EQ_FATAL(mstatus[7] | ~&mstatus[12:11] | (irq_id == ExcCauseIrqNm.lower_cause), 1'b1,
+    // as lower priv modes could trap when mstatus.MPIE is 0
+    `DV_CHECK_EQ_FATAL(mstatus[7] | ~&mstatus[12:11], 1'b1,
         "mstatus.mpie was not set to 1'b1 after entering handler")
     `DV_CHECK_EQ_FATAL(mstatus[3], 1'b0, "mstatus.mie was not set to 1'b0 after entering handler")
     // check mcause against the interrupt id
     check_mcause(1'b1, irq_id);
-    // Wait for MIE and MIP to be written regardless of what interrupt ibex is dealing with, to
-    // prevent the case where MIP/MIE stays at 0 due to a nonmaskable interrupt, which will falsely
-    // trigger the following call of check_next_core_status()
     wait_for_csr_write(CSR_MIE, 5000);
     mie = signature_data;
     wait_for_csr_write(CSR_MIP, 5000);
     mip = signature_data;
-    // only check mip, and mie if the interrupt is not irq_nm, as Ibex's implementation of MIP and
-    // MIE CSRs do not contain a bit for irq_nm
-    if (!irq_txn.irq_nm) begin
-      // check that the proper bit in MIE is high
-      `DV_CHECK_EQ_FATAL(mie[irq_id], 1'b1,
-          $sformatf("mie[%0d] is not set, but core responded to corresponding interrupt", irq_id))
-      // check that the proper bit in MIP is high
-      `DV_CHECK_EQ_FATAL(mip[irq_id], 1'b1,
-          $sformatf("mip[%0d] is not set, but core responded to corresponding interrupt", irq_id))
-    end
+    // check that the proper bit in MIE is high
+    `DV_CHECK_EQ_FATAL(mie[irq_id], 1'b1,
+        $sformatf("mie[%0d] is not set, but core responded to corresponding interrupt", irq_id))
+    // check that the proper bit in MIP is high
+    `DV_CHECK_EQ_FATAL(mip[irq_id], 1'b1,
+        $sformatf("mip[%0d] is not set, but core responded to corresponding interrupt", irq_id))
   endtask
 
   virtual task send_irq_stimulus_end();
@@ -996,7 +1006,8 @@ class core_ibex_debug_intr_basic_test extends core_ibex_base_test;
              irq_txn.irq_timer, 3'b0, irq_txn.irq_software, 3'b0};
       `DV_CHECK_EQ_FATAL(irq, 0, "Interrupt lines have not been dropped")
     end
-    wait_ret("mret", 10000);
+    wait_ret(handling_nmi ? "mnret" : "mret", 10000);
+    handling_nmi = 1'b0;
   endtask
 
   virtual task send_irq_stimulus(bit no_nmi = 1'b0, bit no_fast = 1'b0);
@@ -1088,6 +1099,9 @@ class core_ibex_debug_intr_basic_test extends core_ibex_base_test;
         end
         "mret": begin
           wait (dut_vif.dut_cb.mret === 1'b1);
+        end
+        "mnret": begin
+          wait (dut_vif.dut_cb.mnret === 1'b1);
         end
         default: begin
           `uvm_fatal(`gfn, $sformatf("Invalid xRET instruction %0s", ret))
