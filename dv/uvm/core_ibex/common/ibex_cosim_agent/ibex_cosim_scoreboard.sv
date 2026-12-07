@@ -150,6 +150,7 @@ class ibex_cosim_scoreboard extends uvm_scoreboard;
       riscv_cosim_set_nmi(cosim_handle, rvfi_instr.nmi);
       riscv_cosim_set_nmi_int(cosim_handle, rvfi_instr.nmi_int);
       riscv_cosim_set_mip(cosim_handle, rvfi_instr.pre_mip, rvfi_instr.post_mip);
+      riscv_cosim_set_nmip(cosim_handle, rvfi_instr.nmip);
       riscv_cosim_set_mcycle(cosim_handle, rvfi_instr.mcycle);
 
       // Set performance counters through a pseudo-backdoor write
