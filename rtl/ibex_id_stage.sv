@@ -141,6 +141,7 @@ module ibex_id_stage import ibex_cheriot_pkg::*; #(
   input  logic                      irq_pending_i,
   input  ibex_pkg::irqs_t           irqs_i,
   input  logic                      irq_nm_i,
+  output logic                      nmi_pending_o,
 
   input  logic                      lsu_load_err_i,
   input  logic                      lsu_load_resp_intg_err_i,
@@ -685,6 +686,7 @@ module ibex_id_stage import ibex_cheriot_pkg::*; #(
     .irq_pending_i      (irq_pending_i),
     .irqs_i             (irqs_i),
     .irq_nm_ext_i       (irq_nm_i),
+    .nmi_pending_o      (nmi_pending_o),
 
     // CSR Controller Signals
     .csr_save_if_o         (csr_save_if_o),

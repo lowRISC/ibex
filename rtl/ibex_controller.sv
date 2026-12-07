@@ -91,6 +91,7 @@ module ibex_controller import ibex_pkg::*; #(
   input  ibex_pkg::irqs_t       irqs_i,                  // interrupt requests qualified with
                                                          // mie CSR
   input  logic                  irq_nm_ext_i,            // non-maskable interrupt
+  output logic                  nmi_pending_o,           // external or internal NMI pending
 
   // debug signals
   input  logic                  debug_req_i,
@@ -489,6 +490,8 @@ module ibex_controller import ibex_pkg::*; #(
   // NMI can be produced from an external (irq_nm_i top level input) or an internal (within
   // ibex_core) source. For internal sources the cause is specified via irq_nm_int_cause.
   assign irq_nm = irq_nm_ext_i | irq_nm_int;
+
+  assign nmi_pending_o = irq_nm;
 
   // MIE bit only applies when in M mode
   assign irq_enabled = csr_mstatus_mie_i | (priv_mode_i == PRIV_LVL_U);

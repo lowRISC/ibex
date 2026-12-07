@@ -87,6 +87,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   output ibex_pkg::irqs_t      irqs_o,                 // interrupt requests qualified with mie
   output logic                 csr_mstatus_mie_o,
   output logic                 csr_mnstatus_nmie_o,
+  input  logic                 nmi_pending_i,
   output logic [31:0]          csr_mepc_o,
   output logic [31:0]          csr_mnepc_o,
   output logic [31:0]          csr_mtval_o,
@@ -271,7 +272,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   logic         mtvec_err;
   logic         mtvec_en;
   irqs_t        mip;
-  dcsr_t        dcsr_q, dcsr_d;
+  dcsr_t        dcsr_q, dcsr_d, dcsr_rdata;
   logic         dcsr_en;
   logic [31:0]  depc_q, depc_d;
   logic         depc_en;
@@ -572,7 +573,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
       CSR_PMPADDR15: csr_rdata_int = pmp_addr_rdata[15];
 
       CSR_DCSR: begin
-        csr_rdata_int = dcsr_q;
+        csr_rdata_int = dcsr_rdata;
         dbg_csr       = 1'b1;
       end
       CSR_DPC: begin
@@ -740,6 +741,12 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
     end
   end
 
+  // dcsr.nmip is not stored, it reports a pending NMI
+  always_comb begin
+    dcsr_rdata      = dcsr_q;
+    dcsr_rdata.nmip = nmi_pending_i;
+  end
+
   // write logic
   always_comb begin
     exception_pc = pc_id_i;
@@ -868,8 +875,10 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
           // Interrupts always disabled during single stepping
           dcsr_d.stepie = 1'b0;
 
-          // currently not supported:
+          // Read-only, reports a pending NMI
           dcsr_d.nmip = 1'b0;
+
+          // currently not supported:
           dcsr_d.mprven = 1'b0;
           dcsr_d.stopcount = 1'b0;
           dcsr_d.stoptime = 1'b0;

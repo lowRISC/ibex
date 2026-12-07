@@ -372,6 +372,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   irqs_t       irqs;
   logic        csr_mstatus_mie;
   logic        csr_mnstatus_nmie;
+  logic        nmi_pending;
   logic [31:0] csr_mepc, csr_mnepc, csr_depc;
 
   // PMP signals
@@ -788,6 +789,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .irq_pending_i      (irq_pending_o),
     .irqs_i             (irqs),
     .irq_nm_i           (irq_nm_i),
+    .nmi_pending_o      (nmi_pending),
 
     // Debug Signal
     .debug_mode_o         (debug_mode),
@@ -1509,6 +1511,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .irqs_o             (irqs),
     .csr_mstatus_mie_o  (csr_mstatus_mie),
     .csr_mnstatus_nmie_o(csr_mnstatus_nmie),
+    .nmi_pending_i      (nmi_pending),
     .csr_mstatus_tw_o   (csr_mstatus_tw),
     .csr_mepc_o         (csr_mepc),
     .csr_mnepc_o        (csr_mnepc),
