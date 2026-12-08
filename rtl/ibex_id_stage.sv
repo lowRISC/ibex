@@ -1272,6 +1272,12 @@ module ibex_id_stage import ibex_cheriot_pkg::*; #(
   `ASSERT(IbexMulticycleEnableUnique,
       $onehot0({lsu_req_dec, cheriot_lsu_req_dec, multdiv_en_dec, branch_in_dec, jump_in_dec}))
 
+  // Instructions found illegal by the decoder must not write registers or CSRs, access memory or
+  // change the PC.
+  `ASSERT(IbexIllegalInsnDecNoSideEffects, illegal_insn_dec |->
+      !(rf_we_dec || lsu_req_dec || csr_access_o || multdiv_en_dec || jump_in_dec || jump_set_dec ||
+        branch_in_dec))
+
   // Duplicated instruction flops must match
   // === as DV environment can produce instructions with Xs in, so must use precise match that
   // includes Xs
