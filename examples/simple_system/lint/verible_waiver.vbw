@@ -1,1 +1,2 @@
 waive --rule=macro-name-style --location="ibex_simple_system.sv" --regex="RegFile"
+waive --rule=macro-name-style --location="ibex_simple_system.sv" --regex="BaseIsa"
