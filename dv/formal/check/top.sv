@@ -505,6 +505,7 @@ logic [31:0] decompressed_instr;
 logic decompressed_instr_illegal;
 ibex_compressed_decoder #(
     .RV32ZC(RV32ZC),
+    .RV32E(RV32E),
     .ResetAll(SecureIbex),
     .BaseIsa(ibex_pkg::BaseIsaRV32I)
 ) decompression_assertion_decoder (
@@ -525,6 +526,7 @@ logic [31:0] decompressed_instr_2;
 logic decompressed_instr_illegal_2;
 ibex_compressed_decoder #(
     .RV32ZC(RV32ZC),
+    .RV32E(RV32E),
     .ResetAll(SecureIbex),
     .BaseIsa(ibex_pkg::BaseIsaRV32I)
 ) decompression_assertion_decoder_2(

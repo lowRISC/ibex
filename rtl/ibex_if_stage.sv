@@ -486,7 +486,8 @@ module ibex_if_stage import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   ibex_compressed_decoder #(
     .RV32ZC   (RV32ZC),
     .ResetAll (ResetAll),
-    .BaseIsa  (BaseIsa)
+    .BaseIsa  (BaseIsa),
+    .RV32E    (RV32E)
   ) compressed_decoder_i (
     .clk_i            (clk_i),
     .rst_ni           (rst_ni),
