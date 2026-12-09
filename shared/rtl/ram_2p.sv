@@ -60,6 +60,24 @@ module ram_2p #(
     end
   end
 
+  // Return zero on write responses and in the bytes a read did not enable: SecureIbex checks the
+  // integrity of the whole word on every response. Port A therefore needs a_be_i on reads, too.
+  // Enabled bytes that were never written still read as X.
+  logic [31:0] a_rdata;
+  logic [31:0] a_rmask_d, a_rmask_q;
+
+  assign a_rmask_d = a_we_i ? '0 : a_wmask;
+
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      a_rmask_q <= '0;
+    end else if (a_req_i) begin
+      a_rmask_q <= a_rmask_d;
+    end
+  end
+
+  assign a_rdata_o = a_rdata & a_rmask_q;
+
   logic        b_rvalid_d;
   logic        b_rvalid_q[(BExtraDelay==0) ? 1 : BExtraDelay];
   logic [31:0] b_rdata_d;
@@ -101,7 +119,7 @@ module ram_2p #(
     .a_addr_i  (a_addr_idx),
     .a_wdata_i (a_wdata_i),
     .a_wmask_i (a_wmask),
-    .a_rdata_o (a_rdata_o),
+    .a_rdata_o (a_rdata),
     .b_req_i   (b_req_i),
     .b_write_i (b_we_i),
     .b_addr_i  (b_addr_idx),
