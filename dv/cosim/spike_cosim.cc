@@ -41,6 +41,7 @@ SpikeCosim::SpikeCosim(const std::string &isa_string, uint32_t start_pc,
                        uint32_t dm_end_addr)
     : nmi_mode(false),
       pending_iside_error(false),
+      load_intg_err_seen(false),
       insn_cnt(0),
       mhpm_counter_num(mhpm_counter_num) {
   FILE *log_file = nullptr;
@@ -221,6 +222,7 @@ bool SpikeCosim::step(uint32_t write_reg, uint32_t write_reg_data, uint32_t pc,
   // A trap on a stepped instruction enters debug mode within this step, but
   // the cpuctrlsts update depends on the mode the trap was taken in.
   bool initial_spike_debug_mode = processor->get_state()->debug_mode;
+  load_intg_err_seen = false;
   processor->step(1);
 
   // ISS
@@ -309,6 +311,22 @@ bool SpikeCosim::step(uint32_t write_reg, uint32_t write_reg_data, uint32_t pc,
     return false;
   }
   pending_iside_error = false;
+
+  // Loads suppress their register write if and only if they saw an integrity
+  // error
+  if (suppress_reg_write != load_intg_err_seen) {
+    std::stringstream err_str;
+    if (suppress_reg_write) {
+      err_str << "DUT suppressed the register write of the load at PC: "
+              << std::hex << pc << " but it saw no integrity error";
+    } else {
+      err_str << "Load at PC: " << std::hex << pc
+              << " saw an integrity error but the DUT didn't suppress its "
+                 "register write";
+    }
+    errors.emplace_back(err_str.str());
+    return false;
+  }
 
   if (suppress_reg_write) {
     // If we suppressed a register write restore the old register state now
@@ -908,6 +926,8 @@ SpikeCosim::check_mem_result_e SpikeCosim::check_mem_access(
   bool pending_access_done = false;
   bool misaligned = top_pending_access_info.misaligned_first ||
                     top_pending_access_info.misaligned_second;
+
+  load_intg_err_seen |= top_pending_access_info.intg_error && !store;
 
   if (misaligned) {
     // For misaligned accesses spike will generated multiple single byte

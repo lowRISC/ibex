@@ -61,6 +61,9 @@ class SpikeCosim : public simif_t, public Cosim {
   bool pending_iside_error;
   uint32_t pending_iside_err_addr;
 
+  // A load in the current step saw a dside integrity error
+  bool load_intg_err_seen;
+
   typedef enum {
     kCheckMemOk,           // Checks passed and access succeeded in RTL
     kCheckMemCheckFailed,  // Checks failed
