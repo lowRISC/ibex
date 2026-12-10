@@ -61,8 +61,14 @@ class SpikeCosim : public simif_t, public Cosim {
   bool pending_iside_error;
   uint32_t pending_iside_err_addr;
 
+  // First dside integrity error not yet reported by an internal NMI
+  bool pending_intg_error;
+  uint32_t pending_intg_err_addr;
+
   // A load in the current step saw a dside integrity error
   bool load_intg_err_seen;
+
+  void record_intg_error(uint32_t addr);
 
   typedef enum {
     kCheckMemOk,           // Checks passed and access succeeded in RTL

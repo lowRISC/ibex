@@ -41,6 +41,7 @@ SpikeCosim::SpikeCosim(const std::string &isa_string, uint32_t start_pc,
                        uint32_t dm_end_addr)
     : nmi_mode(false),
       pending_iside_error(false),
+      pending_intg_error(false),
       load_intg_err_seen(false),
       insn_cnt(0),
       mhpm_counter_num(mhpm_counter_num) {
@@ -709,9 +710,22 @@ void SpikeCosim::misaligned_pmp_fixup() {
                   << top_pending_access_info.addr << std::endl;
         std::cout << std::dec;
 
+        // Ibex reports the first half's address (the access fault address)
+        if (top_pending_access_info.intg_error) {
+          record_intg_error(processor->get_csr(CSR_MTVAL));
+        }
+
         pending_dside_accesses.erase(pending_dside_accesses.begin());
       }
     }
+  }
+}
+
+void SpikeCosim::record_intg_error(uint32_t addr) {
+  // Further errors are ignored while one is pending
+  if (!pending_intg_error) {
+    pending_intg_error = true;
+    pending_intg_err_addr = addr;
   }
 }
 
@@ -746,6 +760,15 @@ void SpikeCosim::set_nmi_int(bool nmi_int) {
     mstack.cause = processor->get_csr(CSR_MCAUSE);
 
     early_interrupt_handle();
+
+    // Spike's trap sets mtval to zero, Ibex sets it to the error address
+    if (pending_intg_error) {
+      pending_intg_error = false;
+      set_csr(CSR_MTVAL, pending_intg_err_addr);
+    } else {
+      errors.emplace_back(
+          "DUT took an internal NMI but no dside integrity error was seen");
+    }
   }
 }
 
@@ -929,6 +952,12 @@ SpikeCosim::check_mem_result_e SpikeCosim::check_mem_access(
 
   load_intg_err_seen |= top_pending_access_info.intg_error && !store;
 
+  // Ibex reports the address of the first byte spike accesses (in ascending
+  // order for misaligned accesses)
+  if (top_pending_access_info.intg_error && top_pending_access.be_spike == 0) {
+    record_intg_error(addr);
+  }
+
   if (misaligned) {
     // For misaligned accesses spike will generated multiple single byte
     // accesses where the DUT will generate an access covering all bytes within
@@ -1055,6 +1084,12 @@ SpikeCosim::check_mem_result_e SpikeCosim::check_mem_access(
       }
 
       // TODO: How to check BE? May need length of transaction?
+
+      // Spike never touches the second half, Ibex reports the first half's
+      // address for an integrity error on it
+      if (pending_dside_accesses[1].dut_access_info.intg_error) {
+        record_intg_error(addr);
+      }
 
       // Remove the top pending access now so both the first and second DUT
       // accesses for this misaligned access are removed.
