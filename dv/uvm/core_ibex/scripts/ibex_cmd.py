@@ -109,8 +109,10 @@ def get_isas_for_config(cfg: Config) -> Tuple[str, str]:
     if bitmanip_isa is None:
         raise ValueError(f'Unknown RV32B value ({cfg.rv32b}) in config YAML')
 
-    has_bitmanip = cfg.rv32b != 'ibex_pkg::RV32BNone'
-    toolchain_isa = base_isa + ('b' if has_bitmanip else '')
+    # Clang needs lowercase extension names, and its 'b' is only Zba/Zbb/Zbs.
+    # Zicsr and Zifencei let GNU objdump decode CSR accesses and fence.i.
+    toolchain_isa = '_'.join([base_isa, 'zicsr', 'zifencei'] +
+                             bitmanip_isa).lower()
 
     return (toolchain_isa, '_'.join([base_isa] + bitmanip_isa))
 
