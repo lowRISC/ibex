@@ -23,6 +23,9 @@ struct DSideAccessInfo {
   // set if an error response to the transaction is seen.
   bool error;
 
+  // set if the response to the transaction failed its integrity check.
+  bool intg_error;
+
   // `misaligned_first` and `misaligned_second` are set when the transaction is
   // generated for a misaligned store or load instruction.  `misaligned_first`
   // is true when the transaction is for the lower half and `misaligned_second`
