@@ -161,9 +161,16 @@ def get_directed_compile_cmds(md: RegressionMetadata, trr: TestRunResult) -> Lis
     trr.objectfile = trr.dir_test/'test.o'
     trr.binary = trr.dir_test/'test.bin'
 
+    # Like riscv-dv, use the ISA of the Ibex config unless the test sets one.
+    gcc_opts = trr.directed_data.get('gcc_opts')
+    if '-march' not in gcc_opts:
+        gcc_opts += f" -march={md.isa_ibex}"
+    if '-mabi' not in gcc_opts:
+        gcc_opts += " -mabi=ilp32"
+
     # Compose the compilation commands
     riscv_gcc_cmd = " ".join([env.get('RISCV_GCC'),
-                              trr.directed_data.get('gcc_opts'),
+                              gcc_opts,
                               f"-I{trr.directed_data.get('includes')}",
                               f"-T{trr.directed_data.get('ld_script')}",
                               f"-o {trr.objectfile}",
