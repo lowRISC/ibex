@@ -1,12 +1,19 @@
 // See LICENSE for license details.
 
 #include <stdint.h>
-#include <string.h>
+#include <stddef.h>
 #include <stdarg.h>
-#include <stdio.h>
 #include <limits.h>
-#include <sys/signal.h>
 #include "util.h"
+
+// There is no C library, so declare what this file defines below.
+void* memcpy(void* dest, const void* src, size_t len);
+void* memset(void* dest, int byte, size_t len);
+size_t strlen(const char *s);
+size_t strnlen(const char *s, size_t n);
+int sprintf(char* str, const char* fmt, ...);
+
+#define SIGABRT 6
 
 #define SYS_write 64
 
@@ -206,6 +213,22 @@ void printhex(uint64_t x)
   printstr(str);
 }
 
+// Divide *num by base and return the remainder, without needing a 64-bit
+// division routine from a compiler runtime.
+static unsigned divmod_u64(unsigned long long *num, unsigned base)
+{
+  unsigned long long q = 0, r = 0;
+  for (int i = 63; i >= 0; i--) {
+    r = (r << 1) | ((*num >> i) & 1);
+    if (r >= base) {
+      r -= base;
+      q |= 1ULL << i;
+    }
+  }
+  *num = q;
+  return r;
+}
+
 static inline void printnum(void (*putch)(int, void**), void **putdat,
                     unsigned long long num, unsigned base, int width, int padc)
 {
@@ -214,10 +237,10 @@ static inline void printnum(void (*putch)(int, void**), void **putdat,
 
   while (1)
   {
-    digs[pos++] = num % base;
-    if (num < base)
+    int last = num < base;
+    digs[pos++] = divmod_u64(&num, base);
+    if (last)
       break;
-    num /= base;
   }
 
   while (width-- > pos)
