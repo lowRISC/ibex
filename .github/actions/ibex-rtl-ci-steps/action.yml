@@ -56,6 +56,8 @@ runs:
         # Run compliance test suite
         export TARGET_SIM=$PWD/build/lowrisc_ibex_ibex_riscv_compliance_0.1/sim-verilator/Vibex_riscv_compliance
         export RISCV_PREFIX=riscv32-unknown-elf-
+        # The LLVM toolchain has no riscv32-unknown-elf-gcc
+        export RISCV_GCC=riscv32-unknown-elf-clang
         export RISCV_TARGET=ibex
         export RISCV_DEVICE=rv32imc
         fail=0
