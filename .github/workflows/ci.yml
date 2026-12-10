@@ -48,7 +48,8 @@ jobs:
           echo -n "fusesoc "
           fusesoc --version
           verilator --version
-          riscv32-unknown-elf-gcc --version
+          riscv32-unknown-elf-clang --version
+          /tools/riscv-gcc/bin/riscv32-unknown-elf-gcc --version
           verible-verilog-lint --version
 
       - name: Commit metadata
@@ -102,7 +103,8 @@ jobs:
       - name: Build tests for verilator co-simulation
         run: |
           # Build CoreMark without performance counter dump for co-simulation testing
-          make -C ./examples/sw/benchmarks/coremark SUPPRESS_PCOUNT_DUMP=1
+          make -C ./examples/sw/benchmarks/coremark SUPPRESS_PCOUNT_DUMP=1 \
+            CC=/tools/riscv-gcc/bin/riscv32-unknown-elf-gcc
           make -C ./examples/sw/simple_system/pmp_smoke_test
           make -C ./examples/sw/simple_system/dit_test
           make -C ./examples/sw/simple_system/dummy_instr_test
