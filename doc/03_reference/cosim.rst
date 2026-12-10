@@ -152,6 +152,7 @@ As Ibex doesn't perform speculative Dside memory accesses, all notified accesses
 Accesses notified via ``notify_dside_access`` can specify they saw an error response, the co-simulation system will produce the appropriate trap when the ISS attempts to access the address that saw the error.
 
 Accesses can also specify they saw an integrity error, in which case a load must suppress its register write.
+The co-simulation system sets ``mtval`` for the following internal NMI (``set_nmi_int``) itself.
 
 Accesses must be notified before they occur in the ISS for the access matching and trapping on errors to work.
 
