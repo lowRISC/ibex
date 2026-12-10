@@ -20,7 +20,9 @@ LINKER_SCRIPT        = $(SIMPLE_SYSTEM_COMMON)/link.ld
 #	Use this flag to define how to to get an executable (e.g -o)
 OUTFLAG = -o
 # Flag : CC
-#	Use this flag to define compiler to use
+#	Use this flag to define compiler to use. GCC is the default, as the
+#	published CoreMark results were measured with it. Pass
+#	CC=riscv32-unknown-elf-clang to build with Clang instead.
 CC = riscv32-unknown-elf-gcc
 # Flag : LD
 #	Use this flag to define compiler to use
@@ -30,12 +32,25 @@ LD = riscv32-unknown-elf-ld
 AS = riscv32-unknown-elf-as
 # Flag : CFLAGS
 #	Use this flag to define compiler options. Note, you can add compiler options from the command line using XCFLAGS="other flags"
+ifeq ($(findstring clang,$(CC)),)
 PORT_CFLAGS = -g -march=$(RV_ISA) -mabi=ilp32 -static -mcmodel=medlow -mtune=sifive-3-series \
   -O3 -falign-functions=16 -funroll-all-loops \
 	-finline-functions -falign-jumps=4 \
   -nostdlib -nostartfiles -ffreestanding -mstrict-align \
 	-DTOTAL_DATA_SIZE=2000 -DMAIN_HAS_NOARGC=1 \
 	-DPERFORMANCE_RUN=1
+PORT_LIBS = -lm -lgcc
+PORT_FLOAT_SRCS = ./barebones/cvt.c
+else
+# The LLVM toolchain has no C library or compiler runtime, so report the
+# results without floating point. Use DWARF 4, as objdump cannot read the line
+# tables of Clang's DWARF 5.
+PORT_CFLAGS = -gdwarf-4 -march=$(RV_ISA) -mabi=ilp32 -static -mcmodel=medlow \
+  -O3 -falign-functions=16 -finline-functions \
+  -nostdlib -nostartfiles -ffreestanding -mstrict-align \
+	-DTOTAL_DATA_SIZE=2000 -DMAIN_HAS_NOARGC=1 \
+	-DPERFORMANCE_RUN=1 -DHAS_FLOAT=0
+endif
 
 ifeq ($(SUPPRESS_PCOUNT_DUMP),1)
 	PORT_CFLAGS += -DSUPPRESS_PCOUNT_DUMP
@@ -55,11 +70,11 @@ ASFLAGS =
 OFLAG 	= -o
 COUT   	= -c
 
-LFLAGS_END = -T $(LINKER_SCRIPT) -Xlinker -Map=$(OPATH)coremark.map -lm -lgcc
+LFLAGS_END = -T $(LINKER_SCRIPT) -Xlinker -Map=$(OPATH)coremark.map $(PORT_LIBS)
 # Flag : PORT_SRCS
 # 	Port specific source files can be added here
 #	You may also need cvt.c if the fcvt functions are not provided as intrinsics by your compiler!
-PORT_SRCS = $(PORT_DIR)/core_portme.c $(PORT_DIR)/ee_printf.c ./barebones/cvt.c $(CRT0) $(EXT_SRCS)
+PORT_SRCS = $(PORT_DIR)/core_portme.c $(PORT_DIR)/ee_printf.c $(PORT_FLOAT_SRCS) $(CRT0) $(EXT_SRCS)
 vpath %.c $(PORT_DIR)
 vpath %.s $(PORT_DIR)
 
@@ -89,8 +104,10 @@ $(OPATH)$(PORT_DIR)/%$(OEXT) : %.s
 
 .PHONY : port_clean port_prebuild port_postbuild port_prerun port_postrun port_preload port_postload
 
+# Only disassemble code sections, as objdump 2.44 can abort when disassembling
+# the debug sections of a Clang build.
 port_postbuild:
-	riscv32-unknown-elf-objdump -SD $(OPATH)coremark.elf > $(OPATH)coremark.dis
+	riscv32-unknown-elf-objdump -Sd $(OPATH)coremark.elf > $(OPATH)coremark.dis
 	riscv32-unknown-elf-objcopy -O binary $(OPATH)coremark.elf $(OPATH)coremark.bin
 	srec_cat $(OPATH)coremark.bin -binary -offset 0x0000 -byte-swap 4 -o  $(OPATH)coremark.vmem -vmem
 

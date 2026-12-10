@@ -43,6 +43,10 @@ To build CoreMark:
 make -C ./examples/sw/benchmarks/coremark/
 ```
 
+This uses `riscv32-unknown-elf-gcc` from a GCC-based [lowRISC toolchain](https://github.com/lowRISC/lowrisc-toolchains/releases), which the published CoreMark results were measured with.
+To build with Clang from the LLVM-based lowRISC toolchain instead, add `CC=riscv32-unknown-elf-clang`.
+As that toolchain has no C library or compiler runtime, the Clang build reports its results without floating point.
+
 To run CoreMark (after building a suitable simulator binary, see above):
 
 ```shell

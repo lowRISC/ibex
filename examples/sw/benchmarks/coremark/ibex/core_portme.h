@@ -12,7 +12,7 @@
 #ifndef CORE_PORTME_H
 #define CORE_PORTME_H
 
-#include <sys/types.h>
+#include <stddef.h>
 
 extern unsigned int _stack_start;
 
@@ -57,7 +57,9 @@ extern unsigned int _stack_start;
         Initialize these strings per platform
 */
 #ifndef COMPILER_VERSION
-#ifdef __GNUC__
+#ifdef __clang__
+#define COMPILER_VERSION "Clang"
+#elif defined(__GNUC__)
 #define COMPILER_VERSION "GCC"
 #else
 #define COMPILER_VERSION "unknown"
@@ -86,7 +88,9 @@ typedef unsigned char ee_u8;
 typedef unsigned int ee_u32;
 typedef ee_u32 ee_ptr_int;
 typedef size_t ee_size_t;
+#ifndef NULL
 #define NULL ((void *)0)
+#endif
 /* align_mem :
         This macro is used to align an offset to point to a 32b value. It is
    used in the Matrix algorithm to initialize the input memory blocks.
