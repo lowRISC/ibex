@@ -1986,6 +1986,19 @@ class core_ibex_mem_error_test extends core_ibex_directed_test;
 
 endclass
 
+// Directed test whose loads see integrity errors, which raise the major bus alert
+class core_ibex_intg_err_nmi_test extends core_ibex_base_test;
+
+  `uvm_component_utils(core_ibex_intg_err_nmi_test)
+  `uvm_component_new
+
+  virtual task send_stimulus();
+    `DV_ASSERT_CTRL_REQ("tb_no_alerts_triggered", 1'b0)
+    super.send_stimulus();
+  endtask
+
+endclass
+
 // U-mode mstatus.tw test class
 class core_ibex_umode_tw_test extends core_ibex_directed_test;
 
