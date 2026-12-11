@@ -760,17 +760,22 @@ package ibex_cheriot_pkg;
 
   // Decode a memory-format capability metadata word and address to cap_t, applying CLC permission
   // clearing.
+  //
+  // `revoked` signals that the revocation filter (TRVK) has found the capability revoked and has
+  // already cleared the tag in `cap_mw[32]`.
   function automatic cap_t cheriot_mem_to_cap(logic [32:0] cap_mw, logic [32:0] addr33,
-                                              cap_clrperm_t clrperm);
+                                              cap_clrperm_t clrperm, logic revoked);
     cap_t    cap;
     exp_t    exp5;
     cperms_t cperms_mem;
     cbound_t addrmi9;
     logic    sealed;
     logic    valid_in;
+    logic    valid_pre_revocation;
 
-    valid_in   = cap_mw[32] & addr33[32];
-    cap.valid  = valid_in & ~clrperm.CTAG;
+    valid_in             = (cap_mw[32] | revoked) & addr33[32];
+    valid_pre_revocation = valid_in & ~clrperm.CTAG;
+    cap.valid            = valid_pre_revocation & ~revoked;
 
     cap.base   = cap_mw[BASE_LO+:CBOUND_W];
     cap.top    = cap_mw[TOP_LO+:CBOUND_W];
@@ -779,7 +784,7 @@ package ibex_cheriot_pkg;
 
     sealed       = (cap.otype != OTYPE_UNSEALED);
     cperms_mem   = cap_mw[CPERMS_LO+:CPERMS_W];
-    cap.cperms   = cheriot_mask_loaded_cperms(cperms_mem, clrperm, cap.valid, sealed);
+    cap.cperms   = cheriot_mask_loaded_cperms(cperms_mem, clrperm, valid_pre_revocation, sealed);
     exp5         = cheriot_expand_exp(cap.cexp);
     addrmi9      = cbound_t'(addr33[31:0] >> exp5);
     cap.cap_cor  = cheriot_compute_corrections(cap.top, cap.base, addrmi9);
