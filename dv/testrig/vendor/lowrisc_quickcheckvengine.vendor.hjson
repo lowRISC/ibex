@@ -1,0 +1,18 @@
+// Copyright lowRISC contributors.
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+{
+  name: "lowrisc_quickcheckvengine",
+  target_dir: "lowrisc_quickcheckvengine",
+
+  upstream: {
+    url: "https://github.com/lowRISC/QuickCheckVEngine",
+    rev: "cheriot-legal-capmem",
+  },
+
+  patch_dir: "patches/lowrisc_quickcheckvengine",
+
+  exclude_from_upstream: [
+    ".github",
+  ]
+}
