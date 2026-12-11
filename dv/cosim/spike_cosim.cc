@@ -41,6 +41,8 @@ SpikeCosim::SpikeCosim(const std::string &isa_string, uint32_t start_pc,
                        uint32_t dm_end_addr)
     : nmi_mode(false),
       pending_iside_error(false),
+      pending_intg_error(false),
+      load_intg_err_seen(false),
       insn_cnt(0),
       mhpm_counter_num(mhpm_counter_num) {
   FILE *log_file = nullptr;
@@ -193,7 +195,7 @@ bool SpikeCosim::step(uint32_t write_reg, uint32_t write_reg_data, uint32_t pc,
 
   uint32_t initial_spike_pc;
   uint32_t suppressed_write_reg;
-  uint32_t suppressed_write_reg_data;
+  reg_t suppressed_write_reg_data;
   bool pending_sync_exception = false;
 
   if (suppress_reg_write) {
@@ -221,6 +223,7 @@ bool SpikeCosim::step(uint32_t write_reg, uint32_t write_reg_data, uint32_t pc,
   // A trap on a stepped instruction enters debug mode within this step, but
   // the cpuctrlsts update depends on the mode the trap was taken in.
   bool initial_spike_debug_mode = processor->get_state()->debug_mode;
+  load_intg_err_seen = false;
   processor->step(1);
 
   // ISS
@@ -309,6 +312,22 @@ bool SpikeCosim::step(uint32_t write_reg, uint32_t write_reg_data, uint32_t pc,
     return false;
   }
   pending_iside_error = false;
+
+  // Loads suppress their register write if and only if they saw an integrity
+  // error
+  if (suppress_reg_write != load_intg_err_seen) {
+    std::stringstream err_str;
+    if (suppress_reg_write) {
+      err_str << "DUT suppressed the register write of the load at PC: "
+              << std::hex << pc << " but it saw no integrity error";
+    } else {
+      err_str << "Load at PC: " << std::hex << pc
+              << " saw an integrity error but the DUT didn't suppress its "
+                 "register write";
+    }
+    errors.emplace_back(err_str.str());
+    return false;
+  }
 
   if (suppress_reg_write) {
     // If we suppressed a register write restore the old register state now
@@ -691,9 +710,22 @@ void SpikeCosim::misaligned_pmp_fixup() {
                   << top_pending_access_info.addr << std::endl;
         std::cout << std::dec;
 
+        // Ibex reports the first half's address (the access fault address)
+        if (top_pending_access_info.intg_error) {
+          record_intg_error(processor->get_csr(CSR_MTVAL));
+        }
+
         pending_dside_accesses.erase(pending_dside_accesses.begin());
       }
     }
+  }
+}
+
+void SpikeCosim::record_intg_error(uint32_t addr) {
+  // Further errors are ignored while one is pending
+  if (!pending_intg_error) {
+    pending_intg_error = true;
+    pending_intg_err_addr = addr;
   }
 }
 
@@ -728,6 +760,15 @@ void SpikeCosim::set_nmi_int(bool nmi_int) {
     mstack.cause = processor->get_csr(CSR_MCAUSE);
 
     early_interrupt_handle();
+
+    // Spike's trap sets mtval to zero, Ibex sets it to the error address
+    if (pending_intg_error) {
+      pending_intg_error = false;
+      set_csr(CSR_MTVAL, pending_intg_err_addr);
+    } else {
+      errors.emplace_back(
+          "DUT took an internal NMI but no dside integrity error was seen");
+    }
   }
 }
 
@@ -909,6 +950,14 @@ SpikeCosim::check_mem_result_e SpikeCosim::check_mem_access(
   bool misaligned = top_pending_access_info.misaligned_first ||
                     top_pending_access_info.misaligned_second;
 
+  load_intg_err_seen |= top_pending_access_info.intg_error && !store;
+
+  // Ibex reports the address of the first byte spike accesses (in ascending
+  // order for misaligned accesses)
+  if (top_pending_access_info.intg_error && top_pending_access.be_spike == 0) {
+    record_intg_error(addr);
+  }
+
   if (misaligned) {
     // For misaligned accesses spike will generated multiple single byte
     // accesses where the DUT will generate an access covering all bytes within
@@ -1036,6 +1085,12 @@ SpikeCosim::check_mem_result_e SpikeCosim::check_mem_access(
 
       // TODO: How to check BE? May need length of transaction?
 
+      // Spike never touches the second half, Ibex reports the first half's
+      // address for an integrity error on it
+      if (pending_dside_accesses[1].dut_access_info.intg_error) {
+        record_intg_error(addr);
+      }
+
       // Remove the top pending access now so both the first and second DUT
       // accesses for this misaligned access are removed.
       pending_dside_accesses.erase(pending_dside_accesses.begin());
@@ -1140,7 +1195,7 @@ bool SpikeCosim::pc_is_load(uint32_t pc, uint32_t &rd_out) {
     return rd_out != 0;
   }
 
-  uint16_t insn_32;
+  uint32_t insn_32;
 
   if (!backdoor_read_mem(pc, 4, reinterpret_cast<uint8_t *>(&insn_32))) {
     return false;
