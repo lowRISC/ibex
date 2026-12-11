@@ -107,22 +107,35 @@ module ibex_fetch_fifo #(
 
   // If there is an error, rdata is unknown
 `ifdef DII_SIM
-  logic [31:0] instr_rdata_dii;
-  logic [31:0] instr_pc;
-  logic        instr_ack;
+  // Offer the injected word until scalar acceptance or the first accepted Zcmp micro-op.
+  logic [31:0] dii_insn;
+  logic        dii_valid;
+  logic [31:0] dii_pc;
+  logic        dii_ack;
+  logic        dii_uop_first;
+  logic        dii_expanding;
 
-  // for DII we directly force out_rdata_o (re-aligned instruction)
-  // to keep the unaligned/aligned_is_compressed signals in sync
-  //   32-bit instruction; instr_rdata_dii[31:0] = instr
-  //   16-bit instruction: instr_rdata_dii[15:0] = compressed instruction
-  //                       instr_rdata_dii[31:0] = don't care
+  logic        dii_taken_q;
+  logic        dii_avail;
+
+  assign dii_pc       = out_addr_o;
+  assign dii_avail    = (dii_valid && !dii_taken_q) || dii_expanding;
+  assign dii_ack      = out_valid_o &&
+                        (dii_uop_first || (out_ready_i && !clear_i && !dii_expanding));
+
+  always_ff @(posedge clk_i or negedge rst_ni) begin : dii_ff
+    if (!rst_ni) begin
+      dii_taken_q <= 1'b0;
+    end else if (!dii_valid) begin
+      dii_taken_q <= 1'b0;
+    end else if (dii_ack) begin
+      dii_taken_q <= 1'b1;
+    end
+  end
 
   assign unaligned_is_compressed = out_addr_o[1] & cheriot_force_uc_i
-                                 | ((instr_rdata_dii[1:0] != 2'b11) & ~err);
-  assign aligned_is_compressed   = ~out_addr_o[1] & (instr_rdata_dii[1:0] != 2'b11) & ~err;
-
-  assign instr_ack = out_ready_i & out_valid_o;
-  assign instr_pc  = out_addr_o;
+                                 | ((dii_insn[1:0] != 2'b11) & ~err);
+  assign aligned_is_compressed   = ~out_addr_o[1] & (dii_insn[1:0] != 2'b11) & ~err;
 `else
   assign unaligned_is_compressed = cheriot_force_uc_i | ((rdata[17:16] != 2'b11) & ~err);
   assign aligned_is_compressed   = (rdata[ 1: 0] != 2'b11) & ~err;
@@ -137,7 +150,7 @@ module ibex_fetch_fifo #(
       // unaligned case
 
 `ifdef DII_SIM
-     out_rdata_o      = instr_rdata_dii;
+      out_rdata_o     = dii_insn;
 `else
       out_rdata_o     = rdata_unaligned;
 `endif
@@ -152,7 +165,7 @@ module ibex_fetch_fifo #(
     end else begin
       // aligned case
 `ifdef DII_SIM
-     out_rdata_o      = instr_rdata_dii;
+      out_rdata_o     = dii_insn;
 `else
       out_rdata_o     = rdata;
 `endif
@@ -160,6 +173,10 @@ module ibex_fetch_fifo #(
       out_err_plus2_o = 1'b0;
       out_valid_o     = valid;
     end
+`ifdef DII_SIM
+    // Only present an instruction while an unconsumed DII packet is on offer.
+    out_valid_o = out_valid_o & dii_avail;
+`endif
   end
 
   /////////////////////////

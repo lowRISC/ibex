@@ -20,3 +20,40 @@ qcvengine:
 
 test-qcvengine:
 	cd $(QCV_SOURCE) && cabal test --builddir="$(QCV_BUILD)" test:CodecCheck
+
+FLAVOUR ?= cheriot
+PORT ?= 6000
+COV ?= 1
+PLUSARGS ?=
+IDLE_POLLS ?= $(if $(TRACE),80,600)
+TRACE ?=
+N ?= 20
+GENERATOR ?=
+ifeq ($(FLAVOUR),riscv)
+ARCH := rv32emcZicsr_Zihpm_Zifencei
+else ifeq ($(FLAVOUR),cheriot)
+ARCH := rv32emcZicsr_Zihpm_Zifencei_Xcheriot
+else
+$(error FLAVOUR must be riscv or cheriot)
+endif
+
+.PHONY: sail-libs build-xlm run-xlm vengine
+SAIL_INPUTS ?= $(BUILD_DIR)/sail-inputs
+export RISCV_SAIL_DIR ?= $(SAIL_INPUTS)/riscv-sail-model
+export CHERIOT_SAIL_DIR ?= $(SAIL_INPUTS)/cheriot-sail-model
+export SAIL_LIB_DIR ?= $(SAIL_INPUTS)/sail-0.19.1-runtime
+
+sail-libs:
+	$(MAKE) -C models/riscv_sail
+	$(MAKE) -C models/cheriot_sail
+
+build-xlm:
+	./testrig_xlm_build.sh $(if $(filter 1,$(COV)),-c)
+
+run-xlm:
+	./testrig_xlm_run.sh -t $(FLAVOUR) $(if $(filter 1,$(COV)),-c) +dii_port=$(PORT) +dii_idle_polls=$(IDLE_POLLS) $(PLUSARGS)
+
+vengine:
+	"$(QCVENGINE)" --single-implementation --force-RVFI-v1 -A 127.0.0.1 -a $(PORT) \
+	    -r $(ARCH) $(if $(TRACE),--trace-file "$(TRACE)",$(if $(GENERATOR),-I '^$(GENERATOR)$$',-x 'interrupt|unstructured') -n $(N)) \
+	    --csr-exclude-regex '^reserved$$'
