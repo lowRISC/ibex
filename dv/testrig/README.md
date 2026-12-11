@@ -26,3 +26,5 @@ make -C dv/testrig vengine FLAVOUR=cheriot PORT=6000 N=20
 ```
 
 Use the same port and flavour for both processes. Choose `FLAVOUR=riscv` for the RISC-V scoreboard. The in-bench scoreboard compares retired instructions with Sail. Check its final comparison count and mismatch count along with the UVM error and fatal counts. Xcelium coverage is enabled by default.
+
+For Verilator, set `UVM_HOME` to the source directory of the Verilator-compatible UVM library, then use `build-vlt` and `run-vlt` in place of the Xcelium targets. Use the same generator command. The Verilator script builds the UVM bench with assertions.
