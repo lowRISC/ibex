@@ -133,9 +133,28 @@
           LDFLAGS = (prev.LDFLAGS or "") + " -static-libstdc++ -static-libgcc";
         });
 
-        # Currently we don't build the riscv-toolchain from src, we use a github release
-        # See https://github.com/lowRISC/lowrisc-nix/blob/main/pkgs/lowrisc-toolchain-gcc-rv32imcb.nix
-        rv32imcb_toolchain = inputs.lowrisc-nix.packages.${system}.lowrisc-toolchain-gcc-rv32imcb;
+        # The LLVM toolchain release pinned in ci/vars.env, so CI and this shell use the same one.
+        ciVars = lib.listToAttrs (map
+          (l: let m = builtins.match "([A-Z0-9_]+)=(.*)" l; in lib.nameValuePair (lib.elemAt m 0) (lib.elemAt m 1))
+          (lib.filter (l: builtins.match "[A-Z0-9_]+=.*" l != null)
+            (lib.splitString "\n" (builtins.readFile ./ci/vars.env))));
+        rv32imcb_toolchain = pkgs.stdenv.mkDerivation rec {
+          pname = "lowrisc-toolchain-rv32imcb";
+          version = ciVars.RISCV_TOOLCHAIN_TAR_VERSION;
+          src = pkgs.fetchurl {
+            url = "https://github.com/lowRISC/lowrisc-toolchains/releases/download/${version}/${ciVars.RISCV_TOOLCHAIN_TAR_VARIANT}-${version}.tar.xz";
+            sha256 = ciVars.RISCV_TOOLCHAIN_TAR_SHA256;
+          };
+          nativeBuildInputs = [ pkgs.autoPatchelfHook ];
+          buildInputs = with pkgs; [ stdenv.cc.cc.lib zlib ncurses ];
+          dontConfigure = true;
+          dontBuild = true;
+          dontStrip = true;
+          installPhase = "cp -R . $out";
+        };
+
+        # The last GCC toolchain, only used to build CoreMark (see examples/sw/benchmarks/README.md).
+        rv32imcb_gcc_toolchain = inputs.lowrisc-nix.packages.${system}.lowrisc-toolchain-gcc-rv32imcb;
 
         ibex_runtime_deps = with pkgs; [
           libelf # Used in DPI code
@@ -153,6 +172,7 @@
             pythonEnv
             spike
             rv32imcb_toolchain
+            rv32imcb_gcc_toolchain
           ] ++
           sim_shared_lib_deps ++
           (with pkgs; [
@@ -297,7 +317,7 @@
           export SPIKE_PATH=${spike}/bin
 
           export RISCV_TOOLCHAIN=${rv32imcb_toolchain}
-          export RISCV_GCC=${rv32imcb_toolchain}/bin/riscv32-unknown-elf-gcc
+          export RISCV_GCC=${rv32imcb_toolchain}/bin/riscv32-unknown-elf-clang
           export RISCV_OBJCOPY=${rv32imcb_toolchain}/bin/riscv32-unknown-elf-objcopy
         '';
 
