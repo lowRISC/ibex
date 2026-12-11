@@ -24,35 +24,9 @@ extern "C" {
 // bit[31:0] → const svBitVecVal * (Xcelium DPI convention for packed vectors)
 void cheriot_sail_cosim_init(const svBitVecVal *boot_addr);
 
-// Advance the model by one retired instruction and compare CHERI/integer
-// outputs.
-//
-// insn:          32-bit instruction word (from RTL RVFI rvfi_insn)
-// pc:            program counter of this instruction (rvfi_pc_rdata)
-// cheri_rf_we:   1 if the instruction wrote a capability register  (bit →
-// svBit) cheri_rd:      5-bit destination capability register address (bit[4:0]
-// → svBitVecVal*) cheri_rtag:    tag bit written to the capability register
-// (bit → svBit) rtl_rd_wdata:  32-bit integer register write data
-// (rvfi_rd_wdata) rtl_trap:      1 if the RTL took a trap this instruction (bit
-// → svBit)
-//
-// Returns 0 on match, -1 if the model disagrees (errors queued via
-// cheriot_sail_cosim_get_error).
-int cheriot_sail_cosim_step(const svBitVecVal *insn, const svBitVecVal *pc,
-                            svBit cheri_rf_we, const svBitVecVal *cheri_rd,
-                            svBit cheri_rtag, const svBitVecVal *rtl_rd_wdata,
-                            svBit rtl_trap);
-
-// The DUT entered an interrupt handler: give the model the DUT's pending bits
-// (mip) and let it take the interrupt from its own state. Call before stepping
-// the handler's first instruction. Returns 0 on success, -1 (with an error
-// recorded) if the model would not take it.
-int cheriot_sail_cosim_take_interrupt(const svBitVecVal *mip);
-
-// 1 if the model, in its current state, would take an interrupt were these bits
-// pending: one is enabled in mie and mstatus.MIE is set (CHERIoT is M-mode
-// only). Changes nothing.
-int cheriot_sail_cosim_irq_would_take(const svBitVecVal *mip);
+// Return 1 for interrupt entry before execution, 0 for an instruction or fetch
+// trap, -1 on error.
+int cheriot_sail_cosim_step(const svBitVecVal *insn, const svBitVecVal *mip);
 
 // Error reporting — same pattern as riscv_cosim_get_error.
 int cheriot_sail_cosim_get_num_errors(void);
@@ -74,6 +48,7 @@ void cheriot_sail_cosim_set_mhpm_counter_num(uint32_t num);
 // Fields of the RVFI execution packet produced by the last step(). The rd and
 // mem getters return 0 when the model reported no integer write / memory
 // access.
+uint32_t cheriot_sail_cosim_get_pc(void);
 uint32_t cheriot_sail_cosim_get_pc_wdata(void);
 svBit cheriot_sail_cosim_get_trap(void);
 // The model's privilege now, as rvfi_mode encodes it (0 U, 1 S, 3 M).

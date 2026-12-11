@@ -18,7 +18,7 @@
 #     riscv-dv tests would be the likely case).
 #   - UVM DPI is on except uvm_hdl (UVM_HDL_NO_DPI + tb/testrig_vlt_uvm_dpi.cc): the command-line
 #     processor needs DPI, or +uvm_set_type_override is silently ignored and no flavour is picked.
-#     UVM_NO_DPI must not be used. The TestRIG path makes no uvm_hdl_* calls.
+#     UVM_NO_DPI must not be used. Only the Xcelium MEIE fault sequence needs HDL backdoor access.
 #   - The fcov/ covergroup interfaces are left out: Verilator does not collect functional
 #     coverage, and nothing else in the TestRIG top depends on them.
 #   - --assert: without it Verilator drops every assertion, the bench's X-checks and the RTL's

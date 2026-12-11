@@ -37,6 +37,17 @@ def verify_control(log, expected, scores):
             or re.search(r"^\s*(?:xmsim|xrun): \*(?:E|F|SE),", log, re.M)
             or not re.search(r"^\s*UVM_FATAL\s*:\s*0\s*$", log, re.M)):
         raise SystemExit("control did not complete cleanly")
+    if expected == "rtl-meie":
+        armed = log.find("+dii_irq_mask_external: RTL MEIE masked")
+        released = log.find("+dii_irq_mask_external: released")
+        cause = re.search(r"UVM_ERROR [^\n]*insn=0x34202373: rd data \(x6\): rtl=0x80000007 model=0x8000000b", log)
+        if not cause or not (0 <= armed < mismatch.start() <= cause.start() < released):
+            raise SystemExit("missing timer/external cause mismatch or incomplete RTL control")
+        first_line = log[mismatch.start():].splitlines()[0]
+        if "interrupt vector:" not in first_line and cause.start() != mismatch.start():
+            raise SystemExit("unrelated scoreboard mismatch before interrupt cause")
+        print("RTL MEIE control detected: RTL took timer, Sail took external; mask released")
+        return
     if expected.startswith("irq-"):
         kind = re.escape(expected.removeprefix("irq-"))
         injected = re.search(rf"\+dii_irq_mutate: {kind} request (\d+), channel", log)
@@ -54,7 +65,7 @@ def main():
     parser.add_argument("--sim", choices=("xlm", "vlt"), default="xlm")
     parser.add_argument("--port", required=True, type=int)
     parser.add_argument("--timeout", type=int, default=600)
-    parser.add_argument("--expect", help="scoreboard field or irq-swap/irq-drop negative control")
+    parser.add_argument("--expect", help="scoreboard field, irq-swap/irq-drop or rtl-meie control")
     args = parser.parse_args()
     if listening(args.port):
         parser.error(f"port {args.port} already has a listener")
@@ -81,7 +92,13 @@ def main():
         log = (out / "sim.log").read_text(errors="replace")
         scores = re.findall(r"(\d+) instructions compared, \d+ interrupts taken, (\d+) mismatches", log)
         genlog = (out / "generator.log").read_text(errors="replace")
-        if generator_rc or not re.search(r"\+\+\+ OK, passed [1-9]\d* tests?\.", genlog):
+        if args.expect == "rtl-meie":
+            failed = re.findall(r'Failed assert "([^"]+)"', genlog)
+            if (not generator_rc or set(failed) != {"external interrupt has priority"}
+                    or "*** Failed! Falsified (after 1 test)" not in genlog
+                    or "Exception" in genlog or "Failure." not in genlog):
+                raise SystemExit("generator did not catch the expected external-priority failure")
+        elif generator_rc or not re.search(r"\+\+\+ OK, passed [1-9]\d* tests?\.", genlog):
             raise SystemExit("generator failed or completed no cases")
         if args.expect:
             verify_control(log, args.expect, scores)

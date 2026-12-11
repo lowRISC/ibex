@@ -97,15 +97,15 @@
             **Check**: as cheriot_vs_cheriot_sail. unstructured sends arbitrary words, including
             ones naming x16-x31, which the RV32E-register CHERIoT mode rejects, so the scoreboard
             and the reference model must agree on those as illegal instructions. For interrupt,
-            the scoreboard gives the model the stimulus's pending bits and requires the core to
-            take an interrupt exactly where the model does : taking one
-            the model has not enabled, and executing an instruction while the model would take
-            one, are both mismatches. Each is a Known TestRIG Limitation until these tests pass,
+            Sail samples the DII pending bits on every step. Compare interrupt entry, the
+            handler PC and the handler's mcause read with the RTL. The directed two-pending
+            replay enables MIE with timer and external pending and checks external priority. Each is a Known TestRIG Limitation until these tests pass,
             or until the layer that covers the behaviour instead is named.'''
       stage: V3
       tags: ["xlm"]
       tests: ["testrig_cheriot_interrupt", "testrig_riscv_interrupt",
-              "testrig_cheriot_unstructured", "testrig_riscv_unstructured"]
+              "testrig_cheriot_unstructured", "testrig_riscv_unstructured",
+              "testrig_cheriot_irq_two_pending", "testrig_riscv_irq_two_pending"]
     }
     {
       name: interrupt_mutation
@@ -120,11 +120,15 @@
 
             **Check**: the run FAILS with a scoreboard mismatch, none before the first mutated
             request, the "+dii_irq_mutate: <kind>" line is present, and the mutation applied at
-            least once. A hang ("No dii_ack") does not count as caught.'''
+            least once. A hang ("No dii_ack") does not count as caught.
+            The separate irqmask_external control masks the RTL MEIE read output in both core
+            copies while Sail receives both pending lines. The handler must expose timer cause
+            7 on the RTL and external cause 11 in Sail, and the sequence must release the mask.'''
       stage: V3
       tags: ["xlm"]
       tests: ["testrig_cheriot_irqmut_swap", "testrig_cheriot_irqmut_drop",
-              "testrig_riscv_irqmut_swap", "testrig_riscv_irqmut_drop"]
+              "testrig_riscv_irqmut_swap", "testrig_riscv_irqmut_drop",
+              "testrig_cheriot_irqmask_external", "testrig_riscv_irqmask_external"]
     }
   ]
 }

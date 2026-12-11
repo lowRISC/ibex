@@ -68,3 +68,41 @@ class ibex_dii_socket_seq extends uvm_sequence #(ibex_dii_seq_item);
     end
   endtask : body
 endclass : ibex_dii_socket_seq
+
+// Xcelium negative control: the qualifier ignores MEIE in each copy of the core.
+// Only interrupt qualification is perturbed. Both pin stimuli and the Sail MIP feed stay intact.
+class ibex_dii_mask_external_seq extends ibex_dii_socket_seq;
+  `uvm_object_utils(ibex_dii_mask_external_seq)
+  `uvm_object_new
+
+  virtual task body();
+`ifdef UVM_HDL_NO_DPI
+    `uvm_fatal(`gfn, "The RTL MEIE fault requires a simulator with UVM HDL access")
+`else
+    string paths[$];
+    bit secure;
+    ibex_pkg::irqs_t external_mask = '0;
+    external_mask.irq_external = 1'b1;
+    if (!uvm_config_db#(bit)::get(p_sequencer, "", "secure_ibex", secure)) begin
+      `uvm_fatal(`gfn, "Missing SecureIbex configuration")
+    end
+    paths.push_back("core_ibex_testrig_tb_top.dut.u_ibex_top.u_ibex_core");
+    if (secure) paths.push_back({"core_ibex_testrig_tb_top.dut.u_ibex_top.gen_lockstep.",
+                                 "u_ibex_lockstep.u_shadow_core"});
+    foreach (paths[i]) begin
+      paths[i] = {paths[i], $sformatf(".cs_registers_i.u_mie_csr.rd_data_o[%0d]",
+                                      $clog2(external_mask))};
+      if (!uvm_hdl_force(paths[i], '0)) begin
+        for (int j = 0; j < i; j++) void'(uvm_hdl_release(paths[j]));
+        `uvm_fatal(`gfn, {"Could not mask MEIE at ", paths[i]})
+      end
+    end
+    `uvm_info(`gfn, "+dii_irq_mask_external: RTL MEIE masked", UVM_NONE)
+    super.body();
+    foreach (paths[i]) begin
+      if (!uvm_hdl_release(paths[i])) `uvm_error(`gfn, {"Could not release ", paths[i]})
+    end
+    `uvm_info(`gfn, "+dii_irq_mask_external: released", UVM_NONE)
+`endif
+  endtask
+endclass

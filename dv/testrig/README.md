@@ -46,3 +46,5 @@ than 100 cases per generator do not satisfy the full-stream testpoints.
 Every test name in the HJSON plan is a Make target. For example, `make -C dv/testrig
 testrig_cheriot` runs 100 cases per included generator. `testrig_riscv_corrupt_rd`
 checks that the first scoreboard mismatch follows the requested modification at the same PC.
+
+Use `testrig_riscv_irq_two_pending` or `testrig_cheriot_irq_two_pending` to exercise external-over-timer priority. The corresponding `irqmask_external` target uses Xcelium to mask MEIE in the RTL for one replay. Both Sail models still receive the original DII interrupt inputs. The control checks the handler’s cause against Sail and checks that the sequence released the mask.

@@ -603,6 +603,7 @@ module core_ibex_testrig_tb_top;
     // For both scoreboards: the event counters the models implement.
     uvm_config_db#(int)::set(null, "*", "mhpm_counter_num", int'(MHPMCounterNum));
 
+    uvm_config_db#(bit)::set(null, "*", "secure_ibex", SecureIbex);
     run_test();
   end
 

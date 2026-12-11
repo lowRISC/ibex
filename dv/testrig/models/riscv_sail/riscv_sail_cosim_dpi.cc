@@ -67,7 +67,6 @@ void write_mem(uint64_t addr, uint64_t byte_val);
 
 static bool s_initialized = false;
 static int64_t s_step_no = 0;
-// The DUT's pending interrupts (set_mip), applied at each step.
 static std::vector<std::string> s_errors;
 
 // Applied by the next init. The defaults are the TestRIG bench's
@@ -158,12 +157,21 @@ void riscv_sail_cosim_init(const svBitVecVal *boot_addr_p) {
   s_initialized = true;
 }
 
-int riscv_sail_cosim_step(const svBitVecVal *insn_p, const svBitVecVal *pc_p) {
+int riscv_sail_cosim_step(const svBitVecVal *insn_p, const svBitVecVal *mip_p) {
   uint32_t insn = insn_p[0];
-  uint32_t pc = pc_p[0];
+  uint32_t pc = (uint32_t)zPC;
 
   if (!s_initialized) {
     s_errors.emplace_back("riscv-sail step before init");
+    return -1;
+  }
+
+  constexpr uint32_t kDiiMipMask = 0x888u;
+  if (mip_p[0] & ~kDiiMipMask) {
+    char message[80];
+    snprintf(message, sizeof(message),
+             "unsupported DII interrupt bits in mip=0x%08x", mip_p[0]);
+    s_errors.emplace_back(message);
     return -1;
   }
 
@@ -174,10 +182,9 @@ int riscv_sail_cosim_step(const svBitVecVal *insn_p, const svBitVecVal *pc_p) {
   zrvfi_set_instr_packet(pkt);
   zrvfi_zzero_exec_packet(UNIT);
 
-  // The model runs on its own PC and is not resynced to the RTL: divergence is
-  // the scoreboard's to report (next-pc / trap-target checks), not the bridge's
-  // to hide.
-  (void)pc;
+  // Drive the three DII interrupt inputs before Sail decides what this step
+  // does.
+  zmip.zbits = (zmip.zbits & ~uint64_t{kDiiMipMask}) | mip_p[0];
 
   sail_int sail_step;
   CREATE(sail_int)(&sail_step);
@@ -202,7 +209,7 @@ int riscv_sail_cosim_step(const svBitVecVal *insn_p, const svBitVecVal *pc_p) {
   // trace, so it is compared like any other step, not treated as a failure.
   uint64_t fault_addr = 0;
   (void)ibex_take_access_fault_addr(&fault_addr);
-  (void)zstep(sail_step);
+  const bool stepped = zstep(sail_step);
   sail_recovery_buf_active = 0;
   KILL(sail_int)(&sail_step);
   s_step_no++;
@@ -224,7 +231,13 @@ int riscv_sail_cosim_step(const svBitVecVal *insn_p, const svBitVecVal *pc_p) {
                           std::to_string(s_step_no - 1));
     return -1;
   }
-  return 0;
+  // Sail reports asynchronous entry as a non-executing trap and writes its
+  // cause to mcause. Its DII packet leaves intr unset. Distinguish entry from a
+  // synchronous fetch fault here.
+  return !stepped && riscv_sail_cosim_get_trap() &&
+                 (zmcause.zbits & UINT64_C(0x80000000))
+             ? 1
+             : 0;
 }
 
 void riscv_sail_cosim_set_mcycle(uint64_t mcycle) { zmcycle = mcycle; }
@@ -247,101 +260,6 @@ void riscv_sail_cosim_set_ic_scr_key_valid(svBit valid) {
 // before init.
 void riscv_sail_cosim_set_mhpm_counter_num(uint32_t num) {
   ibex_platform_set_mhpm_counter_num(num);
-}
-
-// The DUT entered an interrupt handler. The model cannot see the IRQ pins, so
-// it is given the pending bits (mip) and nothing else: whether the interrupt is
-// enabled, which one wins, and where it goes come from the model's own
-// privilege level, mstatus, mie and mtvec.
-int riscv_sail_cosim_take_interrupt(const svBitVecVal *mip_p) {
-  if (!s_initialized) {
-    s_errors.emplace_back("riscv-sail take_interrupt before init");
-    return -1;
-  }
-  // Ibex's fast interrupts (mip/mie 30:16, irq_fast_i): "they take priority
-  // over all other interrupts and between fast interrupts the highest priority
-  // is given to the interrupt with the lowest ID" (exception_interrupts.rst).
-  // The model's dispatch knows only the standard ones, so a fast one is entered
-  // here as the privileged spec's trap entry, from the model's state: mepc the
-  // model's PC, mcause 0x80000000 | ID, mtval 0, MPIE := MIE, MIE := 0, MPP :=
-  // the privilege, M-mode, PC := mtvec base + 4 * ID (Ibex's mtvec is always
-  // vectored).
-  {
-    const bool mie_set = (zmstatus.zbits >> 3) & 1;
-    const bool can_take = zcur_privilege != zMachine || mie_set;
-    const uint64_t fast =
-        (uint64_t)mip_p[0] & zmie.zbits & UINT64_C(0x7FFF0000);
-    if (can_take && fast != 0) {
-      const unsigned id = (unsigned)__builtin_ctzll(fast);
-      const uint64_t mpp =
-          zcur_privilege == zMachine ? 3 : (zcur_privilege == zUser ? 0 : 1);
-      uint64_t ms = zmstatus.zbits & ~UINT64_C(0x1888);
-      ms |= (uint64_t)mie_set << 7 | mpp << 11;
-      zmstatus.zbits = ms;
-      zmepc = zPC;
-      zmcause.zbits = UINT64_C(0x80000000) | id;
-      zmtval = 0;
-      zcur_privilege = zMachine;
-      zPC = (zmtvec.zbits & ~UINT64_C(3)) + 4 * (uint64_t)id;
-      return 0;
-    }
-  }
-
-  const uint64_t saved_mip = zmip.zbits;
-  zmip.zbits = (uint64_t)mip_p[0];
-
-  zrvfi_zzero_exec_packet(UNIT);
-  sail_int sail_step;
-  CREATE(sail_int)(&sail_step);
-  CONVERT_OF(sail_int, mach_int)(&sail_step, s_step_no);
-  sail_recovery_buf_active = 1;
-  if (setjmp(sail_recovery_buf) != 0) {
-    sail_recovery_buf_active = 0;
-    KILL(sail_int)(&sail_step);
-    zmip.zbits = saved_mip;
-    s_errors.emplace_back(
-        std::string("riscv-sail could not take the interrupt (Sail ") +
-        sail_recovery_msg + ")");
-    return -1;
-  }
-  const bool stepped = zstep(sail_step);
-  sail_recovery_buf_active = 0;
-  KILL(sail_int)(&sail_step);
-  // mip is an input: restore it so the pending bits are not left latched in the
-  // model.
-  zmip.zbits = saved_mip;
-
-  if (have_exception) {
-    have_exception = false;
-    s_errors.emplace_back(
-        "riscv-sail model raised a Sail exception taking an interrupt");
-    return -1;
-  }
-  if (stepped) {
-    char buf[200];
-    snprintf(buf, sizeof(buf),
-             "DUT took an interrupt the model did not: model executed an "
-             "instruction instead "
-             "(mip=0x%08x mie=0x%08llx mstatus=0x%08llx)",
-             mip_p[0], (unsigned long long)zmie.zbits,
-             (unsigned long long)zmstatus.zbits);
-    s_errors.emplace_back(buf);
-    return -1;
-  }
-  return 0;
-}
-
-// Mirrors the model's own decision (dispatchInterrupt; ibex has no S-mode, so
-// no delegation): an interrupt is taken when one of the pending bits is enabled
-// in mie, and the hart runs below M-mode or has mstatus.MIE set. Reads the
-// model's state only.
-int riscv_sail_cosim_irq_would_take(const svBitVecVal *mip_p) {
-  if (!s_initialized) {
-    return 0;
-  }
-  const uint64_t enabled = (uint64_t)mip_p[0] & zmie.zbits;
-  const bool mie_set = (zmstatus.zbits >> 3) & 1;
-  return enabled != 0 && (zcur_privilege != zMachine || mie_set);
 }
 
 uint32_t riscv_sail_cosim_get_pc_wdata(void) {

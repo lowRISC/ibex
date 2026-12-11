@@ -54,7 +54,7 @@ run-xlm:
 	./testrig_xlm_run.sh -t $(FLAVOUR) $(if $(filter 1,$(COV)),-c) +dii_port=$(PORT) +dii_idle_polls=$(IDLE_POLLS) $(PLUSARGS)
 
 vengine:
-	"$(QCVENGINE)" --single-implementation --force-RVFI-v1 -A 127.0.0.1 -a $(PORT) \
+	"$(QCVENGINE)" --single-implementation $(if $(filter rtl-meie,$(EXPECT)),--disable-shrink --no-save) --force-RVFI-v1 -A 127.0.0.1 -a $(PORT) \
 	    -r $(ARCH) $(if $(TRACE),--trace-file "$(TRACE)",$(if $(GENERATOR),-I '^$(GENERATOR)$$',-x 'interrupt|unstructured') -n $(N)) \
 	    --csr-exclude-regex '^reserved$$'
 
@@ -78,7 +78,7 @@ testplan:
 FLAVOURS := cheriot riscv
 COMMON_FIELDS := rd pc trap mem insn intr mode
 REGISTERED := $(addprefix testrig_,$(FLAVOURS)) \
-  $(foreach f,$(FLAVOURS),$(addprefix testrig_$(f)_,interrupt unstructured irqmut_swap irqmut_drop)) \
+  $(foreach f,$(FLAVOURS),$(addprefix testrig_$(f)_,interrupt unstructured irq_two_pending irqmut_swap irqmut_drop irqmask_external)) \
   $(foreach f,$(FLAVOURS),$(addprefix testrig_$(f)_corrupt_,$(COMMON_FIELDS))) \
   testrig_cheriot_corrupt_rdtag testrig_cheriot_corrupt_wtag
 
@@ -96,3 +96,5 @@ case_interrupt = GENERATOR=interrupt N=100
 case_unstructured = GENERATOR=unstructured N=100
 case_corrupt = N=1 EXPECT=$(test_field) PLUSARGS="+dii_sb_corrupt=1 +dii_sb_corrupt_field=$(test_field)"
 case_irqmut = GENERATOR=interrupt N=5 EXPECT=irq-$(test_field) PLUSARGS="+dii_irq_mutate=1 +dii_irq_mutate_kind=$(test_field)"
+case_irq = TRACE=reproducers/dii_irq_two_pending.S
+case_irqmask = SIM=xlm TRACE=reproducers/dii_irq_two_pending.S EXPECT=rtl-meie PLUSARGS="+dii_irq_mask_external"
