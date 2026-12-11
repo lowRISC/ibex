@@ -32,20 +32,10 @@ RISCV_SAIL_DPI void riscv_sail_cosim_set_misa_b(svBit b);
 
 RISCV_SAIL_DPI void riscv_sail_cosim_init(const svBitVecVal *boot_addr);
 
-// The DUT entered an interrupt handler with these pending bits. Returns 0 if
-// the model took an interrupt from its own state, -1 otherwise (message
-// queued).
-RISCV_SAIL_DPI int riscv_sail_cosim_take_interrupt(const svBitVecVal *mip);
-
-// 1 if the model, in its current state, would take an interrupt were these bits
-// pending: one is enabled in mie, and the hart is below M-mode or mstatus.MIE
-// is set. Changes nothing.
-RISCV_SAIL_DPI int riscv_sail_cosim_irq_would_take(const svBitVecVal *mip);
-
-// Step over one retired instruction at pc. Returns 0, or -1 if the model could
-// not step it (message queued; see get_error).
+// Return 1 for interrupt entry before execution, 0 for an instruction or fetch
+// trap, -1 on error.
 RISCV_SAIL_DPI int riscv_sail_cosim_step(const svBitVecVal *insn,
-                                         const svBitVecVal *pc);
+                                         const svBitVecVal *mip);
 
 RISCV_SAIL_DPI void riscv_sail_cosim_set_mcycle(uint64_t mcycle);
 

@@ -21,7 +21,7 @@
 #include <vector>
 // svBitVecVal = uint32_t, svBit = unsigned char (from IEEE 1800 / svdpi.h).
 // Defined here so we can compile without Xcelium headers.
-typedef uint32_t svBitVecVal;
+typedef uint32_t      svBitVecVal;
 typedef unsigned char svBit;
 
 // Include gmp.h first in C++ context so its inline C++ stream operators are
@@ -109,16 +109,6 @@ static void get_cheri_output(uint64_t *out_cd_addr, uint64_t *out_cd_wtag) {
   *out_cd_wtag = z_get_RVFI_DII_Execution_Packet_Ext_CHERI_rvfi_cd_wtag(pkt);
 
   KILL(lbits)(&raw);
-}
-
-// Retrieve the integer extension packet fields for integer-result CHERIoT
-// instructions (e.g. cgetoffset, cgettag, cgetlen).
-// Only call when zrvfi_int_data_present is true.
-static void get_integer_output(uint64_t *out_rd_addr, uint64_t *out_rd_wdata) {
-  *out_rd_addr =
-      z_get_RVFI_DII_Execution_Packet_Ext_Integer_rvfi_rd_addr(zrvfi_int_data);
-  *out_rd_wdata =
-      z_get_RVFI_DII_Execution_Packet_Ext_Integer_rvfi_rd_wdata(zrvfi_int_data);
 }
 
 // ---------------------------------------------------------------------------
@@ -216,14 +206,21 @@ void cheriot_sail_cosim_init(const svBitVecVal *boot_addr_p) {
             (unsigned long long)zPC);
 }
 
-int cheriot_sail_cosim_step(const svBitVecVal *insn_p, const svBitVecVal *pc_p,
-                            svBit cheri_rf_we, const svBitVecVal *cheri_rd_p,
-                            svBit cheri_rtag, const svBitVecVal *rtl_rd_wdata_p,
-                            svBit rtl_trap) {
-  uint32_t insn = insn_p[0];
-  uint32_t pc = pc_p[0];
-  uint32_t cheri_rd = cheri_rd_p[0];
+int cheriot_sail_cosim_step(const svBitVecVal *insn_p,
+                            const svBitVecVal *mip_p) {
+  const uint32_t insn = insn_p[0];
+  const uint32_t pc = (uint32_t)zPC;
   assert(s_initialized && "cheriot_sail_cosim_init() must be called first");
+
+  constexpr uint32_t kDiiMipMask = 0x888u;
+  if (mip_p[0] & ~kDiiMipMask) {
+    char message[80];
+    snprintf(message, sizeof(message),
+             "unsupported DII interrupt bits in mip=0x%08x", mip_p[0]);
+    s_errors.emplace_back(message);
+    return -1;
+  }
+  zmip.zbits = (zmip.zbits & ~uint64_t{kDiiMipMask}) | mip_p[0];
 
   if (trace_enabled()) {
     fprintf(stderr, "[cheriot-sail] step %lld: insn=0x%08x pc=0x%08x\n",
@@ -250,21 +247,6 @@ int cheriot_sail_cosim_step(const svBitVecVal *insn_p, const svBitVecVal *pc_p,
     s_step_no++;
     return 0;
   }
-
-  bool pc_diverged = false;
-  if (zPC != (uint64_t)pc) {
-    char buf[160];
-    snprintf(buf, sizeof(buf),
-             "cheriot-sail model PC 0x%08llx differs from DUT PC 0x%08x at "
-             "step %lld: "
-             "the two diverged on an earlier step",
-             (unsigned long long)zPC, pc, (long long)s_step_no);
-    s_errors.emplace_back(buf);
-    pc_diverged = true;
-  }
-  // (C.SLLI/C.SRLI/C.SRAI with shamt[5]=1 are rejected by the model's own
-  // decoder: generated_definitions/c patched, riscv_insts_cext.sail guard
-  // backported.)
 
   sail_int sail_step;
   CREATE(sail_int)(&sail_step);
@@ -303,7 +285,6 @@ int cheriot_sail_cosim_step(const svBitVecVal *insn_p, const svBitVecVal *pc_p,
   stepped = zstep(sail_step);
   sail_recovery_buf_active = 0;
   KILL(sail_int)(&sail_step);
-  (void)stepped;
 
   s_step_no++;
 
@@ -319,7 +300,7 @@ int cheriot_sail_cosim_step(const svBitVecVal *insn_p, const svBitVecVal *pc_p,
               "0x%08llx "
               "until reset\n",
               (long long)(s_step_no - 1), (unsigned long long)zMTCC.zaddress);
-      return pc_diverged ? -1 : 0;
+      return 0;
     }
     s_errors.emplace_back(
         "cheriot-sail model raised a Sail exception at step " +
@@ -327,146 +308,17 @@ int cheriot_sail_cosim_step(const svBitVecVal *insn_p, const svBitVecVal *pc_p,
     return -1;
   }
 
-  int ok = 1;
-
-  // ── Capability register checks ────────────────────────────────────────────
-  //
-  // Only compare CHERI output when the Sail model executed a CHERIoT capability
-  // instruction (zrvfi_cheri_data_present is true).  For ordinary integer
-  // instructions both tag and address are uninitialized in the model's output
-  // packet; calling zrvfi_get_cheri_data() would trigger a sail_assert failure.
-  if (zrvfi_cheri_data_present) {
-    uint64_t sail_cd_addr = 0, sail_cd_wtag = 0;
-    get_cheri_output(&sail_cd_addr, &sail_cd_wtag);
-
-    // Skip if Sail reports no capability destination (cd_addr=0, cd_wtag=0).
-    // Integer-result CHERI instructions (cgettag, cgetlen, etc.) don't write a
-    // capability in Sail's model; ibex nullifies the register but Sail doesn't.
-    // Writing to c0 with tag=0 is also a no-op and safe to skip.
-    bool has_cap_dest = !(sail_cd_addr == 0 && sail_cd_wtag == 0);
-    if (has_cap_dest && cheri_rf_we) {
-      if (sail_cd_addr != (uint64_t)cheri_rd) {
-        char buf[160];
-        snprintf(buf, sizeof(buf),
-                 "cheriot-sail cd_addr mismatch: sail=0x%02llx rtl=0x%02x "
-                 "(insn=0x%08x pc=0x%08x step=%lld)",
-                 (unsigned long long)sail_cd_addr, (unsigned)cheri_rd,
-                 (unsigned)insn, (unsigned)pc, (long long)(s_step_no - 1));
-        s_errors.emplace_back(buf);
-        ok = 0;
-      }
-
-      if ((sail_cd_wtag & 1) != (uint64_t)((unsigned)cheri_rtag & 1)) {
-        char buf[160];
-        snprintf(buf, sizeof(buf),
-                 "cheriot-sail cd_wtag mismatch: sail=%llu rtl=%u "
-                 "(insn=0x%08x pc=0x%08x step=%lld)",
-                 (unsigned long long)(sail_cd_wtag & 1),
-                 (unsigned)cheri_rtag & 1, (unsigned)insn, (unsigned)pc,
-                 (long long)(s_step_no - 1));
-        s_errors.emplace_back(buf);
-        ok = 0;
-      }
-    }
-  }
-
-  uint32_t csr_addr = (insn >> 20) & 0xfff;
-  bool is_csr_insn = ((insn & 0x7f) == 0x73) && (((insn >> 12) & 0x7) != 0);
-  bool is_counter_csr = false;
-  if (is_csr_insn) {
-    switch (csr_addr) {
-      case 0xB00:
-      case 0xB80:  // mcycle(h)
-      case 0xC00:
-      case 0xC01:
-      case 0xC80:
-      case 0xC81:  // cycle(h), time(h)
-        is_counter_csr = true;
-        break;
-      default:
-        break;
-    }
-  }
-  if (!rtl_trap && zrvfi_int_data_present && !is_counter_csr) {
-    uint64_t sail_rd_addr, sail_rd_wdata;
-    get_integer_output(&sail_rd_addr, &sail_rd_wdata);
-    uint32_t rtl_rd_wdata = rtl_rd_wdata_p[0];
-
-    // Only compare when Sail wrote to a non-zero register (writing to x0 is a
-    // no-op in Sail's model; RTL may report rd_addr=0 too, so skip those).
-    if (sail_rd_addr != 0 &&
-        (sail_rd_wdata & 0xffffffff) != (uint64_t)rtl_rd_wdata) {
-      char buf[160];
-      snprintf(buf, sizeof(buf),
-               "cheriot-sail rd_wdata mismatch: sail=0x%08llx rtl=0x%08x "
-               "rd=%llu (insn=0x%08x pc=0x%08x step=%lld)",
-               (unsigned long long)(sail_rd_wdata & 0xffffffff), rtl_rd_wdata,
-               (unsigned long long)sail_rd_addr, (unsigned)insn, (unsigned)pc,
-               (long long)(s_step_no - 1));
-      s_errors.emplace_back(buf);
-      ok = 0;
-    }
-  }
-
-  return (ok && !pc_diverged) ? 0 : -1;
+  // Sail reports asynchronous entry as a non-executing trap and writes its
+  // cause to mcause. Its DII packet leaves intr unset. Distinguish entry from a
+  // synchronous fetch fault here.
+  return !stepped && cheriot_sail_cosim_get_trap() &&
+                 (zmcause.zbits & UINT64_C(0x80000000))
+             ? 1
+             : 0;
 }
 
-// The DUT entered an interrupt handler. The model cannot see the DUT's IRQ
-// pins, so it is given the pending bits (mip) and nothing else: whether the
-// interrupt is enabled, and where it goes, come from the model's own mstatus,
-// mie and mtcc.
-int cheriot_sail_cosim_take_interrupt(const svBitVecVal *mip_p) {
-  assert(s_initialized);
-  const uint64_t saved_mip = zmip.zbits;
-  zmip.zbits = (uint64_t)mip_p[0];
-
-  // CHERIoT is M-mode only, so dispatchInterrupt() takes an interrupt exactly
-  // when mstatus.MIE is set and a pending bit is enabled in mie.
-  const bool mie_set = (zmstatus.zbits >> 3) & 1;
-  if (!mie_set || (zmip.zbits & zmie.zbits) == 0) {
-    char buf[160];
-    snprintf(buf, sizeof(buf),
-             "DUT took an interrupt the model has not enabled: mip=0x%08llx "
-             "mie=0x%08llx "
-             "mstatus.MIE=%d",
-             (unsigned long long)zmip.zbits, (unsigned long long)zmie.zbits,
-             mie_set);
-    s_errors.emplace_back(buf);
-    zmip.zbits = saved_mip;
-    return -1;
-  }
-
-  zrvfi_zzero_exec_packet(UNIT);
-  sail_int sail_step;
-  CREATE(sail_int)(&sail_step);
-  CONVERT_OF(sail_int, mach_int)(&sail_step, s_step_no);
-  const bool stepped = zstep(sail_step);
-  KILL(sail_int)(&sail_step);
-  zmip.zbits = saved_mip;
-
-  if (have_exception) {
-    have_exception = false;
-    s_errors.emplace_back(
-        "cheriot-sail model raised a Sail exception taking an interrupt");
-    return -1;
-  }
-  if (stepped) {
-    s_errors.emplace_back(
-        "cheriot-sail model executed an instruction instead of taking the "
-        "interrupt");
-    return -1;
-  }
-  return 0;
-}
-
-// The same condition take_interrupt() checks first; reads the model's state
-// only.
-int cheriot_sail_cosim_irq_would_take(const svBitVecVal *mip_p) {
-  if (!s_initialized) {
-    return 0;
-  }
-  const bool mie_set = (zmstatus.zbits >> 3) & 1;
-  return mie_set && ((uint64_t)mip_p[0] & zmie.zbits) != 0;
+uint32_t cheriot_sail_cosim_get_pc(void) {
+  return s_pcc_mtcc_loop ? (uint32_t)zMTCC.zaddress : (uint32_t)zPC;
 }
 
 int cheriot_sail_cosim_get_num_errors(void) { return (int)s_errors.size(); }

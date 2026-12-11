@@ -12,15 +12,8 @@
 // The comparison itself (trap, next PC, integer and capability destination, memory access, and
 // every exclusion) lives in ibex_sail_rvfi_cmp, shared with the UVM cosim's RISC-V Sail checker.
 //
-// Interrupts (QuickCheckVEngine's interrupt generator): the driver reports the interrupt lines it
-// raises and clears (set_irq_mip), so the model's pending bits come from the stimulus, never from
-// the core. At every retirement the scoreboard asks whether the DUT entered an interrupt handler
-// before the instruction (rvfi_intr without a preceding trap) and whether the model, in its own
-// state, would take an interrupt with those bits pending. They must agree: a core that takes an
-// interrupt the model has not enabled fails, and so does one that never takes an enabled one
-// (otherwise both sides would simply run on and agree). When both take it, the model takes it from
-// its own state (cause, handler address) before stepping the handler's first instruction.
-//
+// Both models sample the DII interrupt stimulus on every step. An entry reported by Sail
+// precedes the first handler instruction on Ibex RVFI, so the word is stepped at the vector.
 // Privilege: every retirement's rvfi_mode (the privilege the instruction executed at) must be the
 // model's privilege before it steps that instruction, after any interrupt entry. In the RISC-V
 // flavour this is how a U-mode entry (an mret with mstatus.MPP = U) or return is checked where it
@@ -57,8 +50,6 @@ class ibex_dii_scoreboard extends uvm_scoreboard;
   protected bit [31:0] injected_q[$];
   // The DII interrupt lines as mip bits (3 MSIP, 7 MTIP, 11 MEIP), as the driver drives them.
   protected bit [31:0] irq_mip;
-  // The previous retirement trapped: an rvfi_intr that follows is that trap's handler.
-  protected bit        prev_trap;
   int unsigned num_interrupts;
   // Only the first max_errors mismatches are printed; one divergence usually cascades.
   int unsigned max_errors = 100;
@@ -82,15 +73,6 @@ class ibex_dii_scoreboard extends uvm_scoreboard;
 
   // (Re)initialise the model to the core's reset state, with empty memory.
   virtual function void model_init();
-  endfunction
-
-  // 1 if the model, in its current state, would take an interrupt with mip pending.
-  virtual function bit model_irq_would_take(bit [31:0] mip);
-    return 1'b0;
-  endfunction
-
-  // The model takes the interrupt from its own state; problems append to errs.
-  virtual function void model_take_interrupt(bit [31:0] mip, ref string errs[$]);
   endfunction
 
   // The model's privilege now, as rvfi_mode encodes it (0 U, 1 S, 3 M).
@@ -152,7 +134,6 @@ class ibex_dii_scoreboard extends uvm_scoreboard;
       model_init();
       cmp.reset();
       irq_mip   = '0;
-      prev_trap = 1'b0;
       add_history($sformatf("-- reset released @ %0t: core and model reset --", $time));
     end
   endtask
@@ -165,25 +146,6 @@ class ibex_dii_scoreboard extends uvm_scoreboard;
   // Called by the driver when it raises or clears interrupt lines.
   function void set_irq_mip(bit [31:0] mip);
     irq_mip = mip;
-  endfunction
-
-  // Did the DUT enter an interrupt handler before this retirement, and would the model? See the
-  // header. Advances prev_trap.
-  protected function void check_interrupt(ibex_rvfi_seq_item rtl, ref string errs[$]);
-    bit dut_took   = rtl.intr && !prev_trap;
-    bit model_took = (irq_mip != '0) && model_irq_would_take(irq_mip);
-    prev_trap = rtl.trap;
-    if (dut_took && !model_took) begin
-      errs.push_back($sformatf({"DUT entered an interrupt handler the model would not take ",
-                                "(stimulus mip=0x%08x, DUT pre_mip=0x%08x)"},
-                                 irq_mip, rtl.pre_mip));
-    end else if (!dut_took && model_took) begin
-      errs.push_back($sformatf({"interrupt pending and enabled in the model (stimulus ",
-                                "mip=0x%08x), DUT executed the instruction instead"}, irq_mip));
-    end else if (dut_took) begin
-      model_take_interrupt(irq_mip, errs);
-      num_interrupts++;
-    end
   endfunction
 
   // Pairs a retirement with the oldest injected word and returns the word to step the model with.
@@ -248,13 +210,29 @@ class ibex_dii_scoreboard extends uvm_scoreboard;
     rtl = cmp.maybe_corrupt(item, info);
     if (info != "") `uvm_info(`gfn, {"+dii_sb_corrupt: ", info}, UVM_NONE)
     if (take_injected(rtl, step_insn, errs)) begin
-      check_interrupt(rtl, errs);
-      if (rtl.mode != model_priv()) begin
-        errs.push_back($sformatf("privilege: rtl=%0d model=%0d (0 U, 3 M)", rtl.mode,
-                                 model_priv()));
-      end
+      bit entered;
       cmp.check_trap_target(rtl, errs);
       model_step(rtl, step_insn, model, errs);
+      entered = model.async_entry;
+      if (entered) begin
+        num_interrupts++;
+        if (model.pc_wdata != rtl.pc) begin
+          errs.push_back($sformatf("interrupt vector: rtl=0x%08x model=0x%08x",
+                               rtl.pc, model.pc_wdata));
+        end
+        model_step(rtl, step_insn, model, errs);
+        if (model.async_entry) errs.push_back("second interrupt before the handler instruction");
+      end
+      if (entered != rtl.intr) begin
+        errs.push_back($sformatf("interrupt entry: rtl=%0b Sail=%0b pending=0x%08x",
+                               rtl.intr, entered, irq_mip));
+      end
+      if (rtl.mode != model.mode)
+        errs.push_back($sformatf("privilege: rtl=%0d model=%0d",
+                               rtl.mode, model.mode));
+      if (rtl.pc != model.pc_rdata)
+        errs.push_back($sformatf("instruction PC: rtl=0x%08x model=0x%08x",
+                               rtl.pc, model.pc_rdata));
       cmp.compare(rtl, model, errs);
       num_steps++;
     end
@@ -299,21 +277,8 @@ class ibex_dii_cheriot_sail_scoreboard extends ibex_dii_scoreboard;
     cheriot_sail_cosim_init(BootAddr);
   endfunction
 
-  virtual function bit model_irq_would_take(bit [31:0] mip);
-    return cheriot_sail_cosim_irq_would_take(mip) != 0;
-  endfunction
-
   virtual function bit [1:0] model_priv();
     return 2'(cheriot_sail_cosim_get_priv());
-  endfunction
-
-  virtual function void model_take_interrupt(bit [31:0] mip, ref string errs[$]);
-    cheriot_sail_cosim_clear_errors();
-    if (cheriot_sail_cosim_take_interrupt(mip) != 0) begin
-      for (int i = 0; i < cheriot_sail_cosim_get_num_errors(); i++) begin
-        errs.push_back(cheriot_sail_cosim_get_error(i));
-      end
-    end
   endfunction
 
   virtual function void model_step(ibex_rvfi_seq_item item, bit [31:0] insn,
@@ -327,11 +292,9 @@ class ibex_dii_cheriot_sail_scoreboard extends ibex_dii_scoreboard;
     end
     cheriot_sail_cosim_set_ic_scr_key_valid(item.ic_scr_key_valid);
     cheriot_sail_cosim_clear_errors();
-    // compare() checks the destination for both flavours, so step()'s own checks are switched
-    // off: cheri_rf_we=0 skips its capability check and rtl_trap=1 its rd_wdata check. The model
-    // is stepped identically either way; any error left is a failure to step at all.
-    void'(cheriot_sail_cosim_step(insn, item.pc, 1'b0, item.rd_addr, item.rd_wcap[32],
-                                  item.rd_wdata, 1'b1));
+    res.mode       = model_priv();
+    res.pc_rdata   = cheriot_sail_cosim_get_pc();
+    res.async_entry = cheriot_sail_cosim_step(insn, irq_mip) == 1;
     for (int i = 0; i < cheriot_sail_cosim_get_num_errors(); i++) begin
       errs.push_back(cheriot_sail_cosim_get_error(i));
     end
@@ -394,21 +357,8 @@ class ibex_dii_riscv_sail_scoreboard extends ibex_dii_scoreboard;
     riscv_sail_cosim_init(BootAddr);
   endfunction
 
-  virtual function bit model_irq_would_take(bit [31:0] mip);
-    return riscv_sail_cosim_irq_would_take(mip) != 0;
-  endfunction
-
   virtual function bit [1:0] model_priv();
     return 2'(riscv_sail_cosim_get_priv());
-  endfunction
-
-  virtual function void model_take_interrupt(bit [31:0] mip, ref string errs[$]);
-    riscv_sail_cosim_clear_errors();
-    if (riscv_sail_cosim_take_interrupt(mip) != 0) begin
-      for (int i = 0; i < riscv_sail_cosim_get_num_errors(); i++) begin
-        errs.push_back(riscv_sail_cosim_get_error(i));
-      end
-    end
   endfunction
 
   static function bit [31:0] zcb_to_32(bit [15:0] c);
@@ -465,14 +415,16 @@ class ibex_dii_riscv_sail_scoreboard extends ibex_dii_scoreboard;
     end
     riscv_sail_cosim_set_ic_scr_key_valid(item.ic_scr_key_valid);
     riscv_sail_cosim_clear_errors();
-    void'(riscv_sail_cosim_step(model_insn, item.pc));
+    res.mode       = model_priv();
+    res.pc_rdata   = pc_before;
+    res.async_entry = riscv_sail_cosim_step(model_insn, irq_mip) == 1;
     for (int i = 0; i < riscv_sail_cosim_get_num_errors(); i++) begin
       errs.push_back(riscv_sail_cosim_get_error(i));
     end
 
     res.trap      = riscv_sail_cosim_get_trap();
     res.pc_wdata  = riscv_sail_cosim_get_pc_wdata();
-    if (stepped_as_32 && !res.trap && res.pc_wdata == pc_before + 32'd4) begin
+    if (stepped_as_32 && !res.async_entry && !res.trap && res.pc_wdata == pc_before + 32'd4) begin
       next_pc = (item.expanded_insn_valid && !item.expanded_insn_last) ? pc_before
                                                                        : pc_before + 32'd2;
       riscv_sail_cosim_set_pc(next_pc);
