@@ -11,9 +11,8 @@ import "DPI-C" function void riscv_sail_cosim_configure(bit [31:0] ram_base, bit
                                                         int pmp_count, int pmp_grain);
 import "DPI-C" function void riscv_sail_cosim_set_misa_b(bit b);
 import "DPI-C" function void riscv_sail_cosim_init(bit [31:0] boot_addr);
-import "DPI-C" function int  riscv_sail_cosim_take_interrupt(bit [31:0] mip);
-import "DPI-C" function int  riscv_sail_cosim_irq_would_take(bit [31:0] mip);
-import "DPI-C" function int  riscv_sail_cosim_step(bit [31:0] insn, bit [31:0] pc);
+// Return 1 for interrupt entry before execution, 0 for an instruction or fetch trap, -1 on error.
+import "DPI-C" function int riscv_sail_cosim_step(bit [31:0] insn, bit [31:0] mip);
 import "DPI-C" function void riscv_sail_cosim_set_mcycle(longint unsigned mcycle);
 import "DPI-C" function int unsigned riscv_sail_cosim_get_pc();
 import "DPI-C" function void riscv_sail_cosim_set_pc(bit [31:0] pc);
