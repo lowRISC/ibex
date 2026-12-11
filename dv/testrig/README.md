@@ -7,3 +7,22 @@ make -C dv/testrig qcvengine test-qcvengine
 ```
 
 The binary is `dv/testrig/build/bin/QCVEngine`. TestRIG-specific imports and their license files live in `dv/testrig/vendor/`. Use OpenTitan's `util/vendor.py` with the corresponding `.vendor.hjson` file to reproduce an import from its lock. Pass `--update` only when intentionally changing the pin.
+
+## Running the RTL bench
+
+The Xcelium target links the RISC-V and CHERIoT Sail DPI bridges in `models/`. Supply the corresponding RVFI-DII model source trees with their generated C and a Sail 0.19.1 runtime directory, then build the bridges in place. The RISC-V bridge checks its model-source fingerprint. The CHERIoT bridge expects the Ibex platform CSRs. Both bridges are needed for the simulator image. The default source layout is the three directories `riscv-sail-model`, `cheriot-sail-model` and `sail-0.19.1-runtime` under `build/sail-inputs/`. With that layout, run `make -C dv/testrig sail-libs`. The build needs a C and C++ compiler, pkg-config and development headers for GMP and zlib. The default core configuration is `opentitan` in Ibex’s `ibex_configs.yaml`.
+
+```sh
+make -C dv/testrig sail-libs RISCV_SAIL_DIR=/path/to/riscv-sail-model \
+    CHERIOT_SAIL_DIR=/path/to/cheriot-sail-model SAIL_LIB_DIR=/path/to/sail-runtime
+make -C dv/testrig build-xlm
+make -C dv/testrig run-xlm FLAVOUR=cheriot PORT=6000
+```
+
+With the simulator waiting, run the generator in a second terminal:
+
+```sh
+make -C dv/testrig vengine FLAVOUR=cheriot PORT=6000 N=20
+```
+
+Use the same port and flavour for both processes. Choose `FLAVOUR=riscv` for the RISC-V scoreboard. The in-bench scoreboard compares retired instructions with Sail. Check its final comparison count and mismatch count along with the UVM error and fatal counts. Xcelium coverage is enabled by default.
