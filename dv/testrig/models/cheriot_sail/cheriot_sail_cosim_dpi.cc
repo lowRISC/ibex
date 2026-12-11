@@ -496,3 +496,143 @@ void cheriot_sail_cosim_set_ic_scr_key_valid(svBit valid) {
 void cheriot_sail_cosim_set_mhpm_counter_num(uint32_t num) {
   ibex_platform_set_mhpm_counter_num(num);
 }
+
+// ---------------------------------------------------------------------------
+// RVFI execution packet of the last step()
+// ---------------------------------------------------------------------------
+
+static uint64_t lbits_low64(lbits *v) { return (uint64_t)mpz_get_ui(*v->bits); }
+
+uint32_t cheriot_sail_cosim_get_pc_wdata(void) {
+  if (s_pcc_mtcc_loop)
+    return (uint32_t)zMTCC.zaddress;
+  return (uint32_t)z_get_RVFI_DII_Execution_Packet_PC_rvfi_pc_wdata(
+      zrvfi_pc_data);
+}
+
+svBit cheriot_sail_cosim_get_trap(void) {
+  if (s_pcc_mtcc_loop)
+    return 1;
+  return z_get_RVFI_DII_Execution_Packet_InstMetaData_rvfi_trap(
+             zrvfi_inst_data) != 0;
+}
+
+// The privilege the model is at now, in the RISC-V encoding of rvfi_mode (0 U,
+// 1 S, 3 M). Read before a step, it is the privilege the next instruction
+// executes at. CHERIoT is M-mode only.
+uint32_t cheriot_sail_cosim_get_priv(void) {
+  switch (zcur_privilege) {
+    case zUser:
+      return 0;
+    case zSupervisor:
+      return 1;
+    default:
+      return 3;
+  }
+}
+
+uint32_t cheriot_sail_cosim_get_rd_addr(void) {
+  if (!zrvfi_int_data_present)
+    return 0;
+  return (uint32_t)z_get_RVFI_DII_Execution_Packet_Ext_Integer_rvfi_rd_addr(
+      zrvfi_int_data);
+}
+
+uint32_t cheriot_sail_cosim_get_rd_wdata(void) {
+  if (!zrvfi_int_data_present)
+    return 0;
+  return (uint32_t)z_get_RVFI_DII_Execution_Packet_Ext_Integer_rvfi_rd_wdata(
+      zrvfi_int_data);
+}
+
+// Capability destination (rvfi_wC). cd_addr is 0 when the step wrote no
+// capability register.
+uint32_t cheriot_sail_cosim_get_cd_addr(void) {
+  if (!zrvfi_cheri_data_present)
+    return 0;
+  uint64_t addr = 0, wtag = 0;
+  get_cheri_output(&addr, &wtag);
+  return (uint32_t)addr;
+}
+
+// CapBits: memory-format metadata in [63:32], address in [31:0].
+uint64_t cheriot_sail_cosim_get_cd_wdata(void) {
+  if (!zrvfi_cheri_data_present)
+    return 0;
+  lbits raw, v;
+  CREATE(lbits)(&raw);
+  CREATE(lbits)(&v);
+  zrvfi_get_cheri_data(&raw, UNIT);
+  struct zRVFI_DII_Execution_Packet_Ext_CHERI pkt = {.zbits = raw};
+  z_get_RVFI_DII_Execution_Packet_Ext_CHERI_rvfi_cd_wdata(&v, pkt);
+  uint64_t r = lbits_low64(&v);
+  KILL(lbits)(&v);
+  KILL(lbits)(&raw);
+  return r;
+}
+
+svBit cheriot_sail_cosim_get_cd_wtag(void) {
+  if (!zrvfi_cheri_data_present)
+    return 0;
+  uint64_t addr = 0, wtag = 0;
+  get_cheri_output(&addr, &wtag);
+  return (wtag & 1) != 0;
+}
+
+uint32_t cheriot_sail_cosim_get_mem_addr(void) {
+  if (!zrvfi_mem_data_present)
+    return 0;
+  return (uint32_t)z_get_RVFI_DII_Execution_Packet_Ext_MemAccess_rvfi_mem_addr(
+      zrvfi_mem_data);
+}
+
+// The RVFI memory record has no tag (rvfi_write records the data bits only), so
+// the tag a capability store left behind is read from the model's tag memory,
+// which holds one tag per 8-byte granule (addr_to_tag_addr: address >> 3).
+svBit cheriot_sail_cosim_get_mem_wtag(void) {
+  if (!zrvfi_mem_data_present)
+    return 0;
+  uint64_t addr = z_get_RVFI_DII_Execution_Packet_Ext_MemAccess_rvfi_mem_addr(
+      zrvfi_mem_data);
+  return read_tag_bool(addr >> 3);
+}
+
+uint32_t cheriot_sail_cosim_get_mem_rmask(void) {
+  if (!zrvfi_mem_data_present)
+    return 0;
+  return (uint32_t)z_get_RVFI_DII_Execution_Packet_Ext_MemAccess_rvfi_mem_rmask(
+      zrvfi_mem_data);
+}
+
+uint32_t cheriot_sail_cosim_get_mem_wmask(void) {
+  if (!zrvfi_mem_data_present)
+    return 0;
+  return (uint32_t)z_get_RVFI_DII_Execution_Packet_Ext_MemAccess_rvfi_mem_wmask(
+      zrvfi_mem_data);
+}
+
+// The data fields are wider than 64 bits in the model; a CHERIoT access is at
+// most 8 bytes.
+uint64_t cheriot_sail_cosim_get_mem_rdata(void) {
+  if (!zrvfi_mem_data_present)
+    return 0;
+  lbits v;
+  CREATE(lbits)(&v);
+  z_get_RVFI_DII_Execution_Packet_Ext_MemAccess_rvfi_mem_rdata(&v,
+                                                               zrvfi_mem_data);
+  uint64_t r = lbits_low64(&v);
+  KILL(lbits)(&v);
+  return r;
+}
+
+uint64_t cheriot_sail_cosim_get_mem_wdata(void) {
+  if (!zrvfi_mem_data_present)
+    return 0;
+  lbits v;
+  CREATE(lbits)(&v);
+  z_get_RVFI_DII_Execution_Packet_Ext_MemAccess_rvfi_mem_wdata(&v,
+                                                               zrvfi_mem_data);
+  uint64_t r = lbits_low64(&v);
+  KILL(lbits)(&v);
+  return r;
+}
