@@ -1,0 +1,11 @@
+/build/
+/xlm_testrig_out/
+/cov_work/
+/models/*/build/
+/models/*/*.so
+/xrun.history
+/xrun.log
+/*.shm/
+/last_stats.txt
+/last_failure.S
+/vlt_testrig_out/
