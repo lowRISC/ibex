@@ -233,6 +233,18 @@ module core_ibex_tb_top;
       `IBEX_LOCKSTEP_PATH.u_shadow_core.NoMemResponseWithoutPendingAccess)
   end
 
+  if (SecureIbex) begin : g_data_intg_nmi_assert
+    prim_secded_pkg::secded_inv_39_32_t data_rdata_dec;
+
+    assign data_rdata_dec =
+      prim_secded_pkg::prim_secded_inv_39_32_dec({data_mem_vif.rintg, data_mem_vif.rdata});
+
+    // A data response with bad integrity sets the internal NMI pending in every mode. Only taking
+    // the NMI clears it.
+    `ASSERT(DataIntgErrRaisesNmi, data_mem_vif.rvalid && |data_rdata_dec.err |=>
+      dut.u_ibex_top.u_ibex_core.id_stage_i.controller_i.irq_nm_int, clk, !rst_n)
+  end
+
   if (BaseIsa == ibex_pkg::BaseIsaRV32IorCHERIoT) begin : g_trvk_assert_ctrl
     // Disable TRVK's FIFO assertions alongside the other spurious response checks.
     `DV_ASSERT_CTRL("tb_no_spurious_response",
