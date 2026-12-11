@@ -26,8 +26,8 @@
   `define INSTR_CYCLE_DELAY 0
 `endif
 
-`ifndef BASE_ISA
-  `define BASE_ISA ibex_pkg::BaseIsaRV32IorCHERIoT
+`ifndef BaseIsa
+  `define BaseIsa ibex_pkg::BaseIsaRV32I
 `endif
 
 /**
@@ -60,7 +60,7 @@ module ibex_simple_system (
   parameter ibex_pkg::rv32b_e   RV32B                    = `RV32B;
   parameter ibex_pkg::rv32zc_e  RV32ZC                   = `RV32ZC;
   parameter ibex_pkg::regfile_e RegFile                  = `RegFile;
-  parameter ibex_pkg::base_isa_e BaseIsa                 = `BASE_ISA;
+  parameter ibex_pkg::base_isa_e BaseIsa                 = `BaseIsa;
   parameter bit                 BranchTargetALU          = 1'b0;
   parameter bit                 WritebackStage           = 1'b0;
   parameter bit                 ICache                   = 1'b0;
