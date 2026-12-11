@@ -519,6 +519,63 @@ module core_ibex_testrig_tb_top;
     end
   end
 
+  if (SecureIbex) begin : g_alert_source_diag
+    string       src_q;
+    int unsigned n_mismatch_dumps;
+    always @(posedge clk) begin
+      string src;
+      src = "";
+      if (dut.u_ibex_top.u_ibex_core.rf_ecc_err_comb)         src = {src, " core.rf_ecc_err"};
+      if (dut.u_ibex_top.u_ibex_core.pc_mismatch_alert)       src = {src, " core.pc_mismatch"};
+      if (dut.u_ibex_top.u_ibex_core.csr_shadow_err)          src = {src, " core.csr_shadow_err"};
+      if (dut.u_ibex_top.u_ibex_core.cheriot_fatal_err)       src = {src, " core.cheriot_fatal"};
+      if (dut.u_ibex_top.u_ibex_core.cheriot_enable_mubi_err)
+        src = {src, " core.cheriot_enable_mubi"};
+      if (`IBEX_SHADOW_CORE.rf_ecc_err_comb)                  src = {src, " shadow.rf_ecc_err"};
+      if (`IBEX_SHADOW_CORE.pc_mismatch_alert)                src = {src, " shadow.pc_mismatch"};
+      if (`IBEX_SHADOW_CORE.csr_shadow_err)                   src = {src, " shadow.csr_shadow_err"};
+      if (`IBEX_SHADOW_CORE.cheriot_fatal_err)                src = {src, " shadow.cheriot_fatal"};
+      if (`IBEX_SHADOW_CORE.cheriot_enable_mubi_err)
+        src = {src, " shadow.cheriot_enable_mubi"};
+      if (dut.u_ibex_top.gen_lockstep.u_ibex_lockstep.outputs_mismatch)
+        src = {src, " lockstep.outputs_mismatch"};
+      if (dut.u_ibex_top.gen_lockstep.u_ibex_lockstep.rst_shadow_cnt_err)
+        src = {src, " lockstep.rst_shadow_cnt_err"};
+      if (dut.u_ibex_top.icache_alert_major_internal)         src = {src, " icache"};
+      if (src != "" && src != src_q)
+        uvm_pkg::uvm_report_info("AlertSource", {"alert_major_internal source:", src},
+                                 uvm_pkg::UVM_NONE);
+      if (dut.u_ibex_top.gen_lockstep.u_ibex_lockstep.outputs_mismatch && src != src_q &&
+          n_mismatch_dumps < 5) begin
+        n_mismatch_dumps++;
+        uvm_pkg::uvm_report_info("AlertSource", $sformatf("lockstep core   outputs: %p",
+            dut.u_ibex_top.gen_lockstep.u_ibex_lockstep.core_outputs_q[0]), uvm_pkg::UVM_NONE);
+        uvm_pkg::uvm_report_info("AlertSource", $sformatf("lockstep shadow outputs: %p",
+            dut.u_ibex_top.gen_lockstep.u_ibex_lockstep.shadow_outputs_q), uvm_pkg::UVM_NONE);
+      end
+      src_q <= src;
+    end
+  end
+
+  // Grade alerts at the public interface. Internal sources above are diagnostic only.
+  // A test that expects an architectural fatal condition needs a dedicated expectation.
+  logic alert_seen_q;
+  always @(posedge clk or negedge rst_n) begin : NoAlertsTriggered_A
+    logic alert_now;
+    if (!rst_n) begin
+      alert_seen_q <= 1'b0;
+    end else begin
+      alert_now = alert_minor || alert_major_internal ||
+                  (alert_major_bus && !revbm_inj_err);
+      if (alert_now && !alert_seen_q) begin
+        uvm_pkg::uvm_report_error("NoAlertsTriggered",
+          $sformatf("core alert raised: minor=%b major_internal=%b major_bus=%b", alert_minor,
+                    alert_major_internal, alert_major_bus));
+      end
+      alert_seen_q <= alert_now;
+    end
+  end
+
   initial begin
     // clk_rst_if starts its clock on `@set_active_called`, which set_active() triggers. Initial
     // blocks at time 0 run in an unspecified order: if this one runs first the event is missed and
@@ -548,5 +605,52 @@ module core_ibex_testrig_tb_top;
 
     run_test();
   end
+
+  // -------------------------------------------------------------------------
+  // X-propagation checks: one per signal so the message names the origin.
+  // -------------------------------------------------------------------------
+
+  DataWeX_A   : assert property (@(posedge clk) disable iff (!rst_n)
+    data_req |-> !$isunknown(data_we))
+    else $error("[X-check] data_we is X/Z while data_req");
+  DataBeX_A   : assert property (@(posedge clk) disable iff (!rst_n)
+    data_req |-> !$isunknown(data_be))
+    else $error("[X-check] data_be is X/Z while data_req");
+  DataAddrX_A : assert property (@(posedge clk) disable iff (!rst_n)
+    data_req |-> !$isunknown(data_addr))
+    else $error("[X-check] data_addr is X/Z while data_req");
+  // Ibex legitimately leaves data_wdata_o X on loads, so only stores are checked.
+  DataWdataX_A : assert property (@(posedge clk) disable iff (!rst_n)
+    (data_req && data_we) |-> !$isunknown(data_wdata))
+    else $error("[X-check] data_wdata is X/Z on a store request (addr=0x%08h)", data_addr);
+
+  // Store responses are ignored by ibex, so only load responses are checked.
+  DataRdataX_A : assert property (@(posedge clk) disable iff (!rst_n)
+    (data_rvalid && !data_err && !data_we_q) |-> !$isunknown(data_rdata))
+    else $error("[X-check] data_rdata is X/Z on a valid load response, addr was 0x%08h",
+      data_addr_q);
+
+  RvfiPcRdataX_A : assert property (@(posedge clk) disable iff (!rst_n)
+    dut.rvfi_valid |-> !$isunknown(dut.rvfi_pc_rdata))
+    else $error("[X-check] rvfi_pc_rdata is X/Z on retirement");
+  RvfiPcWdataX_A : assert property (@(posedge clk) disable iff (!rst_n)
+    dut.rvfi_valid |-> !$isunknown(dut.rvfi_pc_wdata))
+    else $error("[X-check] rvfi_pc_wdata is X/Z on retirement");
+  RvfiRs1X_A : assert property (@(posedge clk) disable iff (!rst_n)
+    dut.rvfi_valid |-> !$isunknown(dut.rvfi_rs1_rdata))
+    else $error("[X-check] rvfi_rs1_rdata is X/Z on retirement");
+  RvfiRs2X_A : assert property (@(posedge clk) disable iff (!rst_n)
+    dut.rvfi_valid |-> !$isunknown(dut.rvfi_rs2_rdata))
+    else $error("[X-check] rvfi_rs2_rdata is X/Z on retirement");
+  RvfiRdWdataX_A : assert property (@(posedge clk) disable iff (!rst_n)
+    (dut.rvfi_valid && dut.rvfi_rd_addr != '0) |-> !$isunknown(dut.rvfi_rd_wdata))
+    else $error("[X-check] rvfi_rd_wdata is X/Z on retirement (rd != x0)");
+
+  DiiAckX_A   : assert property (@(posedge clk) disable iff (!rst_n)
+    !$isunknown(dii_if.dii_ack))
+    else $error("[X-check] dii_ack is X/Z");
+  InstrGntX_A : assert property (@(posedge clk) disable iff (!rst_n)
+    instr_req |-> !$isunknown(instr_gnt))
+    else $error("[X-check] instr_gnt is X/Z while instr_req");
 
 endmodule
