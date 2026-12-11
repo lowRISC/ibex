@@ -1,0 +1,5 @@
+0001 adds the FuseSoC core file for the socket utility.
+0002 applies the Ibex C formatting rules to socket_packet_utils.c.
+
+From the Ibex root, regenerate the import using OpenTitan's util/vendor.py
+with dv/testrig/vendor/SocketPacketUtils.vendor.hjson.
