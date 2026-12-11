@@ -28,3 +28,21 @@ make -C dv/testrig vengine FLAVOUR=cheriot PORT=6000 N=20
 Use the same port and flavour for both processes. Choose `FLAVOUR=riscv` for the RISC-V scoreboard. The in-bench scoreboard compares retired instructions with Sail. Check its final comparison count and mismatch count along with the UVM error and fatal counts. Xcelium coverage is enabled by default.
 
 For Verilator, set `UVM_HOME` to the source directory of the Verilator-compatible UVM library, then use `build-vlt` and `run-vlt` in place of the Xcelium targets. Use the same generator command. The Verilator script builds the UVM bench with assertions.
+
+The verification plan is in `testrig_testplan.hjson`. To replay a saved instruction stream, pass `TRACE=/path/to/file.S` to `vengine`. The files in `reproducers/` are individual directed streams.
+
+For a single checked replay on Linux, build the simulator and generator, then run
+`make -C dv/testrig replay FLAVOUR=riscv TRACE=reproducers/dii_cmv_hint.S`.
+Use `SIM=vlt` to select Verilator. The command starts both processes, waits for the listening
+socket with `ss`, and checks the simulator's retirement and UVM summaries. Each run has its own
+directory under `build/`. `PORT` and `TIMEOUT` select the port and wall-clock limit in seconds.
+
+With the DVSim Python package installed, `make -s -C dv/testrig testplan` renders the HJSON plan.
+To exercise a single generator, use `make -C dv/testrig replay FLAVOUR=cheriot GENERATOR=interrupt N=100`.
+Use `PLUSARGS` for the scoreboard checks listed in the plan. Directed traces and runs with fewer
+than 100 cases per generator do not satisfy the full-stream testpoints.
+
+
+Every test name in the HJSON plan is a Make target. For example, `make -C dv/testrig
+testrig_cheriot` runs 100 cases per included generator. `testrig_riscv_corrupt_rd`
+checks that the first scoreboard mismatch follows the requested modification at the same PC.

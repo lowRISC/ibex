@@ -64,3 +64,35 @@ build-vlt:
 
 run-vlt:
 	./testrig_vlt_run.sh -t $(FLAVOUR) +dii_port=$(PORT) +dii_idle_polls=$(IDLE_POLLS) $(PLUSARGS)
+
+SIM ?= xlm
+TIMEOUT ?= 600
+.PHONY: replay
+replay:
+	python3 run_pair.py --sim "$(SIM)" --port "$(PORT)" --timeout "$(TIMEOUT)" $(if $(EXPECT),--expect "$(EXPECT)")
+
+.PHONY: testplan
+testplan:
+	python3 show_testplan.py
+
+FLAVOURS := cheriot riscv
+COMMON_FIELDS := rd pc trap mem insn intr mode
+REGISTERED := $(addprefix testrig_,$(FLAVOURS)) \
+  $(foreach f,$(FLAVOURS),$(addprefix testrig_$(f)_,interrupt unstructured irqmut_swap irqmut_drop)) \
+  $(foreach f,$(FLAVOURS),$(addprefix testrig_$(f)_corrupt_,$(COMMON_FIELDS))) \
+  testrig_cheriot_corrupt_rdtag testrig_cheriot_corrupt_wtag
+
+test_flavour = $(word 2,$(subst _, ,$@))
+test_kind = $(word 3,$(subst _, ,$@))
+test_field = $(word 4,$(subst _, ,$@))
+
+.PHONY: $(REGISTERED)
+$(REGISTERED): override TRACE :=
+$(REGISTERED):
+	$(MAKE) replay FLAVOUR=$(test_flavour) TRACE= $(case_$(test_kind))
+
+case_ = N=100
+case_interrupt = GENERATOR=interrupt N=100
+case_unstructured = GENERATOR=unstructured N=100
+case_corrupt = N=1 EXPECT=$(test_field) PLUSARGS="+dii_sb_corrupt=1 +dii_sb_corrupt_field=$(test_field)"
+case_irqmut = GENERATOR=interrupt N=5 EXPECT=irq-$(test_field) PLUSARGS="+dii_irq_mutate=1 +dii_irq_mutate_kind=$(test_field)"
