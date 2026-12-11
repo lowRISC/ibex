@@ -57,3 +57,10 @@ vengine:
 	"$(QCVENGINE)" --single-implementation --force-RVFI-v1 -A 127.0.0.1 -a $(PORT) \
 	    -r $(ARCH) $(if $(TRACE),--trace-file "$(TRACE)",$(if $(GENERATOR),-I '^$(GENERATOR)$$',-x 'interrupt|unstructured') -n $(N)) \
 	    --csr-exclude-regex '^reserved$$'
+
+.PHONY: build-vlt run-vlt
+build-vlt:
+	./testrig_vlt_build.sh
+
+run-vlt:
+	./testrig_vlt_run.sh -t $(FLAVOUR) +dii_port=$(PORT) +dii_idle_polls=$(IDLE_POLLS) $(PLUSARGS)
