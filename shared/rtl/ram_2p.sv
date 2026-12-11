@@ -60,6 +60,19 @@ module ram_2p #(
     end
   end
 
+  // Return zero for write responses and for bytes a read did not enable, so the read data and its
+  // integrity are never X, even for partly written words.
+  logic [31:0] a_rdata;
+  logic [31:0] a_rmask_q;
+
+  always_ff @(posedge clk_i) begin
+    if (a_req_i) begin
+      a_rmask_q <= a_we_i ? '0 : a_wmask;
+    end
+  end
+
+  assign a_rdata_o = a_rdata & a_rmask_q;
+
   logic        b_rvalid_d;
   logic        b_rvalid_q[(BExtraDelay==0) ? 1 : BExtraDelay];
   logic [31:0] b_rdata_d;
@@ -101,7 +114,7 @@ module ram_2p #(
     .a_addr_i  (a_addr_idx),
     .a_wdata_i (a_wdata_i),
     .a_wmask_i (a_wmask),
-    .a_rdata_o (a_rdata_o),
+    .a_rdata_o (a_rdata),
     .b_req_i   (b_req_i),
     .b_write_i (b_we_i),
     .b_addr_i  (b_addr_idx),
