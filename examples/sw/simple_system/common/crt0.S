@@ -49,6 +49,10 @@ reset_handler:
   /* stack initilization */
   la   x2, _stack_start
 
+  /* No interrupt is taken until mnstatus.NMIE is set. The CSR is given by
+   * address as older assemblers do not know mnstatus (0x744). */
+  csrsi 0x744, 8
+
 _start:
   .global _start
 
