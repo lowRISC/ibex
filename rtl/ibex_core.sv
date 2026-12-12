@@ -1440,6 +1440,7 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .DataIndTiming    (DataIndTiming),
     .DummyInstructions(DummyInstructions),
     .ShadowCSR        (ShadowCSR),
+    .WritebackStage   (WritebackStage),
     .ICache           (ICache),
     .MHPMCounterNum   (MHPMCounterNum),
     .MHPMCounterWidth (MHPMCounterWidth),
