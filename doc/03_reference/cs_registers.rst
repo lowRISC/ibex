@@ -514,10 +514,8 @@ Accessible in Debug Mode or M-Mode when trigger support is enabled (using the Db
 
 Ibex does not support the features requiring this register, so writes are ignored and it will always read as zero.
 
-.. _csr-dcsr:
-
 Machine Supervisor Context Register (mscontext)
---------------------------------------
+-----------------------------------------------
 
 CSR Address: ``0x7AA``
 
@@ -527,6 +525,7 @@ Accessible in Debug Mode or M-Mode when trigger support is enabled (using the Db
 
 Ibex does not support the features requiring this register, so writes are ignored and it will always read as zero.
 
+.. _csr-dcsr:
 
 Debug Control and Status Register (dcsr)
 ----------------------------------------
