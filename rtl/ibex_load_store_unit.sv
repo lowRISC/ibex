@@ -444,6 +444,10 @@ module ibex_load_store_unit import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
       IDLE: begin
         pmp_err_d   = 1'b0;
         cheriot_err_d = 1'b0;
+        // The access completes here, so a later (spurious) response must not repeat its error
+        if (lsu_resp_valid_o) begin
+          lsu_intg_err_d = 1'b0;
+        end
 
         if ((BaseIsa == BaseIsaRV32IorCHERIoT) & (cheriot_enable_i == IbexMuBiOn) &
             cpu_req_erred) begin
