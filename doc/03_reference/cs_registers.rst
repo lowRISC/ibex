@@ -382,6 +382,17 @@ Reset Value: ``0x0000_0000``
 | address[33:2]  |
 +----------------+
 
+Supervisor Context Register (scontext)
+--------------------------------------
+
+CSR Address: ``0x5A8``
+
+Reset Value: ``0x0000_0000``
+
+Accessible in Debug Mode or M-Mode when trigger support is enabled (using the DbgTriggerEn parameter).
+
+Ibex does not support the features requiring this register, so writes are ignored and it will always read as zero.
+
 Resumable NMI Scratch Register (mnscratch)
 ------------------------------------------
 
@@ -597,8 +608,8 @@ Accessible in Debug Mode or M-Mode when trigger support is enabled (using the Db
 
 Ibex does not support the features requiring this register, so writes are ignored and it will always read as zero.
 
-Supervisor Context Register (scontext)
---------------------------------------
+Machine Supervisor Context Register (mscontext)
+-----------------------------------------------
 
 CSR Address: ``0x7AA``
 
