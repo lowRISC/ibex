@@ -17,6 +17,7 @@ jobs:
     runs-on: nixos
     concurrency:
       group: oss-fv
+      queue: max
       cancel-in-progress: false # Only do one oss-fv job at a time, since we will use a huge amount of memory
     steps:
       - name: Setup env

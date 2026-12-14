@@ -42,6 +42,7 @@ interface core_ibex_fcov_if import ibex_pkg::*; (
     InstrCategoryLoad,
     InstrCategoryStore,
     InstrCategoryCSRAccess,
+    InstrCategoryCheri,
     InstrCategoryEBreakDbg,
     InstrCategoryEBreakExc,
     InstrCategoryECall,
@@ -81,6 +82,7 @@ interface core_ibex_fcov_if import ibex_pkg::*; (
     case (id_stage_i.instr_rdata_i[6:0])
       ibex_pkg::OPCODE_LUI:    id_instr_category = InstrCategoryALU;
       ibex_pkg::OPCODE_AUIPC:  id_instr_category = InstrCategoryALU;
+      ibex_pkg::OPCODE_CHERI, ibex_pkg::OPCODE_AUICGP: id_instr_category = InstrCategoryCheri;
       ibex_pkg::OPCODE_JAL:    id_instr_category = InstrCategoryJump;
       ibex_pkg::OPCODE_JALR:   id_instr_category = InstrCategoryJump;
       ibex_pkg::OPCODE_BRANCH: id_instr_category = InstrCategoryBranch;
@@ -189,6 +191,9 @@ interface core_ibex_fcov_if import ibex_pkg::*; (
   `ASSERT(InstrCategoryStoreCorrect,
       id_instr_category == InstrCategoryStore |->
       (id_stage_i.lsu_req_dec || id_stage_i.cheriot_lsu_req_dec) && id_stage_i.lsu_we)
+
+  `ASSERT(InstrCategoryCheriCorrect,
+      id_instr_category == InstrCategoryCheri |-> id_stage_i.instr_is_cheriot_id_o)
 
   `ASSERT(InstrCategoryCSRAccessCorrect,
       id_instr_category == InstrCategoryCSRAccess |-> id_stage_i.csr_access_o)
@@ -663,13 +668,10 @@ interface core_ibex_fcov_if import ibex_pkg::*; (
 
     `DV_FCOV_EXPR_SEEN(dmem_req_gnt_rvalid, data_rvalid_i & data_req_o & data_gnt_i)
 
+    // A split access issues both transactions even if the first returns an error.
+    // Sample the saved first response with the second response to cover all four outcomes.
     misaligned_data_bus_err_cross: cross cp_misaligned_first_data_bus_err,
-                                         cp_misaligned_second_data_bus_err {
-      // Cannot see both bus errors together as they're signalled at different states of the load
-      // store unit FSM
-      illegal_bins illegal = binsof(cp_misaligned_first_data_bus_err) intersect {1'b1} &&
-        binsof(cp_misaligned_second_data_bus_err) intersect {1'b1};
-    }
+                                         cp_misaligned_second_data_bus_err;
 
     misaligned_insn_bus_err_cross: cross id_stage_i.instr_fetch_err_i,
                                          id_stage_i.instr_fetch_err_plus2_i;
@@ -710,21 +712,21 @@ interface core_ibex_fcov_if import ibex_pkg::*; (
                                                  InstrCategoryFenceI} &&
          binsof(cp_stall_type_id) intersect {IdStallTypeInstr})
     ||
-        // Only ALU, Mul, Div, Branch, Jump, Load, Store and CSR Access can see a load hazard stall
+        // These instruction classes can consume a register awaiting a load.
         (!binsof(cp_id_instr_category) intersect {InstrCategoryALU, InstrCategoryMul,
                                                  InstrCategoryDiv, InstrCategoryBranch,
                                                  InstrCategoryJump, InstrCategoryLoad,
-                                                 InstrCategoryStore, InstrCategoryCSRAccess} &&
+                                                 InstrCategoryStore, InstrCategoryCSRAccess,
+                                                 InstrCategoryCheri} &&
          binsof(cp_stall_type_id) intersect {IdStallTypeLdHz});
     }
 
     wb_reg_no_load_hz_instr_cross: cross cp_id_instr_category, cp_wb_reg_no_load_hz {
-      // Only ALU, Mul, Div, Branch, Jump, Load, Store and CSRAccess instructions can see a WB
-      // register hazard
+      // These instruction classes can consume a register awaiting writeback.
       illegal_bins illegal =
         !binsof(cp_id_instr_category) intersect {InstrCategoryALU, InstrCategoryMul,
           InstrCategoryDiv, InstrCategoryBranch, InstrCategoryJump, InstrCategoryLoad,
-          InstrCategoryStore, InstrCategoryCSRAccess}                                  &&
+          InstrCategoryStore, InstrCategoryCSRAccess, InstrCategoryCheri} &&
         binsof(cp_wb_reg_no_load_hz) intersect {1'b1};
     }
 
@@ -756,11 +758,12 @@ interface core_ibex_fcov_if import ibex_pkg::*; (
                                                  InstrCategoryFenceI} &&
          binsof(cp_stall_type_id) intersect {IdStallTypeInstr})
     ||
-        // Only ALU, Mul, Div, Branch, Jump, Load, Store and CSR Access can see a load hazard stall
+        // These instruction classes can consume a register awaiting a load.
         (!binsof(cp_id_instr_category) intersect {InstrCategoryALU, InstrCategoryMul,
                                                  InstrCategoryDiv, InstrCategoryBranch,
                                                  InstrCategoryJump, InstrCategoryLoad,
-                                                 InstrCategoryStore, InstrCategoryCSRAccess} &&
+                                                 InstrCategoryStore, InstrCategoryCSRAccess,
+                                                 InstrCategoryCheri} &&
          binsof(cp_stall_type_id) intersect {IdStallTypeLdHz});
 
       // Cannot have a memory stall when we see an LS exception unless it is a load or store
