@@ -268,16 +268,22 @@ CSR Address: ``0x342``
 
 Reset Value: ``0x0000_0000``
 
-+-------+-----+------------------------------------------------------------------+
-| Bit#  | R/W | Description                                                      |
-+-------+-----+------------------------------------------------------------------+
-| 31    | R   | **Interrupt:** This bit is set when the exception was triggered  |
-|       |     | by an interrupt.                                                 |
-+-------+-----+------------------------------------------------------------------+
-| 4:0   | R   | **Exception Code**                                               |
-+-------+-----+------------------------------------------------------------------+
++-------+------+------------------------------------------------------------------+
+| Bit#  | R/W  | Description                                                      |
++-------+------+------------------------------------------------------------------+
+| 31    | WLRL | **Interrupt:** This bit is set when the exception was triggered  |
+|       |      | by an interrupt.                                                 |
++-------+------+------------------------------------------------------------------+
+| 30:5  | WLRL | All ones for an internal interrupt (see                          |
+|       |      | :ref:`internal-interrupts`), otherwise all zeros.                |
++-------+------+------------------------------------------------------------------+
+| 4:0   | WLRL | **Exception Code**                                               |
++-------+------+------------------------------------------------------------------+
 
 When an exception is encountered, the corresponding exception code is stored in this register.
+
+On a write, bits 31 and 4:0 take the written value.
+Bits 30:5 are one if bits 31:30 are both written as one, otherwise they read zero.
 
 
 Machine Trap Value (mtval)
