@@ -75,10 +75,10 @@ done:
   li    t0, MSTATUS_MPRV
   csrc  mstatus, t0
 
-  bnez  s1, 1f
-  RVTEST_FAIL
-1:
-  RVTEST_PASS
+  beqz  s1, fail
+  j     pass
+
+  TEST_PASSFAIL
 
 RVTEST_CODE_END
 
