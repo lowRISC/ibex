@@ -278,7 +278,7 @@ New CHERIoT Instructions
 ``CSpecialRW``
   Read and/or write a CHERIoT Special Capability Register (SCR).
   Requires the **SR** (AccessSysReg) permission in the PCC; a missing permission raises a CHERI fault with violation code 0x18 (see the exception table below).
-  The same SR requirement also applies to regular ``csrr``/``csrw`` instructions in CHERIoT mode, with the sole exception of the unprivileged read-only counters (0xC00–0xC9F).
+  The same SR requirement also applies to regular ``csrr``/``csrw`` instructions in CHERIoT mode, except reads of the counters (0xC00–0xC9F and, as in the CHERIoT Sail model, ``mcycle``, ``minstret``, ``mcycleh``, ``minstreth``).
   See :ref:`cheriot-scrs` for the list of SCRs.
 
 **Adjusting to Compressed Capability Precision Instructions**

@@ -758,7 +758,7 @@ They hold capability values (address plus metadata) and are not visible through 
 
 Accessing an SCR via ``CSpecialRW`` requires the **SR** (AccessSysReg) permission in the PCC.
 Without it, a CHERIoT fault (``mcause`` = 0x1C, violation code 0x18) is raised (see :ref:`cheriot`).
-The same SR requirement applies to all regular ``csrr``/``csrw`` accesses in CHERIoT mode (the sole exception being the unprivileged read-only counters 0xC00–0xC9F).
+The same SR requirement applies to all regular ``csrr``/``csrw`` accesses in CHERIoT mode (except reads of the counters 0xC00–0xC9F and, as in the CHERIoT Sail model, ``mcycle``, ``minstret``, ``mcycleh``, ``minstreth``).
 
 In CHERIoT mode, the standard ``mtvec`` (0x305) and ``mepc`` (0x341) CSR addresses are inaccessible via ``csrr``/``csrw`` — they raise an illegal instruction exception.
 ``mtcc`` and ``mepcc`` replace them entirely and are only accessible via ``CSpecialRW``.
