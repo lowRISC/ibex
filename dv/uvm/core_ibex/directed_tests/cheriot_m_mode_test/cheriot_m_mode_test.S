@@ -3,12 +3,14 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # CHERIoT mode has no U-mode: misa.U reads 0, MPP and MNPP read as M and stay M when written,
-# and mret and mnret return to M. A CSR read after each return would trap in U-mode.
+# MPRV reads 0 and stays 0 when written, and mret and mnret return to M. A CSR read after each
+# return would trap in U-mode.
 
 #include "cheriot_macros.h"
 
 #define MISA_U (1 << 20)
 #define MSTATUS_MPP 0x1800
+#define MSTATUS_MPRV (1 << 17)
 
   .option norvc
   .section .text.init
@@ -53,6 +55,13 @@ _start:
   li   x6, MNSTATUS_MNPP
   csrc CSR_MNSTATUS, x6
   check_set CSR_MNSTATUS, MNSTATUS_MNPP
+
+  # MPRV is read-only zero
+  li   x6, MSTATUS_MPRV
+  csrs mstatus, x6
+  csrr x5, mstatus
+  and  x5, x5, x6
+  bne  x5, x0, fail
 
   # Two mrets in a row: the first one sets MPP, which the second one uses
   set_return SCR_MEPCC, after_mret_1

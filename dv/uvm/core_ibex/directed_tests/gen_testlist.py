@@ -188,8 +188,8 @@ def add_configs_and_handwritten_directed_tests():
 - test: cheriot_m_mode_test
   desc: >
     CHERIoT mode has no U-mode: misa.U reads 0, MPP and MNPP read as M and
-    stay M when software writes U, and two mrets in a row and an mnret all
-    return to M. The test checks itself: the cosim does not model CHERIoT
+    stay M when software writes U, MPRV stays 0 when software sets it, and
+    two mrets in a row and an mnret all return to M. The test checks itself: the cosim does not model CHERIoT
     yet.
   iterations: 1
   test_srcs: cheriot_m_mode_test/cheriot_m_mode_test.S

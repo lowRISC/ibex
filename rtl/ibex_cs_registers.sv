@@ -289,9 +289,11 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   logic         mshwm_en, mshwmb_en;
   logic [31:0]  cdbg_ctrl_q;
   logic         cdbg_ctrl_en;
-  // CHERIoT mode has no U-mode: while it is enabled, MPP and MNPP read and act as M.
+  // CHERIoT mode has no U-mode: while it is enabled, MPP and MNPP read and act as M and MPRV
+  // as 0.
   logic         cheriot_mode;
   priv_lvl_e    mstatus_mpp, mnstatus_mnpp;
+  logic         mstatus_mprv;
   decoded_cap_t pcc_cap_q, pcc_cap_d;
 
   // CSRs for resumable NMIs (Smrnmi)
@@ -397,6 +399,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   assign cheriot_mode  = (BaseIsa == BaseIsaRV32IorCHERIoT) && (cheriot_enable_i == IbexMuBiOn);
   assign mstatus_mpp   = cheriot_mode ? PRIV_LVL_M : mstatus_q.mpp;
   assign mnstatus_mnpp = cheriot_mode ? PRIV_LVL_M : mnstatus_q.mnpp;
+  assign mstatus_mprv  = mstatus_q.mprv & ~cheriot_mode;
 
   // Set the X, I, E and U bits dynamically based on cheriot_enable_i.
   // I must always be the complement of E. CHERIoT mode has no U-mode.
@@ -465,7 +468,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
         csr_rdata_int[CSR_MSTATUS_MIE_BIT]                              = mstatus_q.mie;
         csr_rdata_int[CSR_MSTATUS_MPIE_BIT]                             = mstatus_q.mpie;
         csr_rdata_int[CSR_MSTATUS_MPP_BIT_HIGH:CSR_MSTATUS_MPP_BIT_LOW] = mstatus_mpp;
-        csr_rdata_int[CSR_MSTATUS_MPRV_BIT]                             = mstatus_q.mprv;
+        csr_rdata_int[CSR_MSTATUS_MPRV_BIT]                             = mstatus_mprv;
         csr_rdata_int[CSR_MSTATUS_TW_BIT]                               = mstatus_q.tw;
       end
 
@@ -843,7 +846,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
               mie:  csr_wdata_int[CSR_MSTATUS_MIE_BIT],
               mpie: csr_wdata_int[CSR_MSTATUS_MPIE_BIT],
               mpp:  priv_lvl_e'(csr_wdata_int[CSR_MSTATUS_MPP_BIT_HIGH:CSR_MSTATUS_MPP_BIT_LOW]),
-              mprv: csr_wdata_int[CSR_MSTATUS_MPRV_BIT],
+              mprv: csr_wdata_int[CSR_MSTATUS_MPRV_BIT] & ~cheriot_mode,
               tw:   csr_wdata_int[CSR_MSTATUS_TW_BIT]
           };
           // Convert illegal values to U-mode (M in CHERIoT mode)
@@ -1111,7 +1114,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
   assign priv_mode_id_o = priv_lvl_q;
   // Load/store instructions must factor in MPRV for PMP checking. MPRV is ignored while
   // mnstatus.NMIE is clear.
-  assign priv_mode_lsu_o = (mstatus_q.mprv && mnstatus_q.nmie) ? mstatus_mpp : priv_lvl_q;
+  assign priv_mode_lsu_o = (mstatus_mprv && mnstatus_q.nmie) ? mstatus_mpp : priv_lvl_q;
 
   // CSR operation logic
   always_comb begin
