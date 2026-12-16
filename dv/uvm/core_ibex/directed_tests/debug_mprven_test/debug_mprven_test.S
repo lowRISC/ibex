@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # This test verifies that `mstatus.MPRV` is ignored in debug mode when
-# `dcsr.mprven` is unset.
+# `dcsr.mprven` is unset, and that it takes effect again once debug mode is
+# left.
 
 #include "riscv_test.h"
 #include "test_macros.h"
@@ -36,15 +37,13 @@ RVTEST_CODE_BEGIN
   # Default test result to 0 and trigger debug mode
   li    s1, 0
   wfi
+  beqz  s1, done
 
-  # Restore MPRV=0 so next memory access (RVTEST_FAIL/PASS) doesn't get blocked
-  li    t0, MSTATUS_MPRV
-  csrc  mstatus, t0
-
-  bnez  s1, 1f
-  RVTEST_FAIL
-1:
-  RVTEST_PASS
+  # Try the same read (now outside debug mode) and expect a trap
+  la    t0, test_word
+  lw    t1, 0(t0)
+  li    s1, 0
+  j     done
 
 debug_entry:
   # The test relies on `dcsr.mprven` being `0`
@@ -59,10 +58,27 @@ debug_entry:
   dret
 
 debug_entry_exception:
-  # PMP had denied access (debug mode incorrectly used U-mode privilege) or
+  # PMP had denied the access (debug mode incorrectly used U-mode privilege) or
   # the `dcsr.mprven` assumption does not hold.
   li    s1, 0
   dret
+
+mtvec_handler:
+  csrr  t0, mcause
+  li    t1, CAUSE_LOAD_ACCESS
+  beq   t0, t1, done
+  li    s1, 0
+  j     done
+
+done:
+  # Restore MPRV=0 so RVTEST_FAIL/PASS's own memory access doesn't get blocked too
+  li    t0, MSTATUS_MPRV
+  csrc  mstatus, t0
+
+  bnez  s1, 1f
+  RVTEST_FAIL
+1:
+  RVTEST_PASS
 
 RVTEST_CODE_END
 
