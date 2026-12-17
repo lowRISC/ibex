@@ -14,7 +14,10 @@ on:
 jobs:
   fv:
     name: Run the Open-Source FV flow
-    runs-on: nixos
+    # Not the nix-cosmic group, its runners run out of memory and crash.
+    runs-on:
+      group: nix
+      labels: nixos
     concurrency:
       group: oss-fv
       cancel-in-progress: false # Only do one oss-fv job at a time, since we will use a huge amount of memory
