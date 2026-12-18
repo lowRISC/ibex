@@ -211,7 +211,7 @@ def add_configs_and_handwritten_directed_tests():
 - test: intg_err_nmi_test
   desc: >
     Loads seeing a data integrity error suppress their register write and
-    raise the internal NMI with the address Ibex reports in mtval.
+    raise the internal NMI with the address Ibex reports in mnval.
   iterations: 1
   test_srcs: intg_err_nmi_test/intg_err_nmi_test.S
   config: riscv-tests

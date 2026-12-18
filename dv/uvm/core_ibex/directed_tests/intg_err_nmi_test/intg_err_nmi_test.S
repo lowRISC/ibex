@@ -4,9 +4,9 @@
 
 # Loads from uninitialised memory see a data integrity error. Each such load
 # must not write its destination register and must raise the internal NMI with
-# mtval holding the address Ibex reports: the load address, or the word aligned
+# mnval holding the address Ibex reports: the load address, or the word aligned
 # address of the second half of a split load if only that half saw the error.
-# The NMI handler reads mtval, so the cosim checks it too.
+# The NMI handler reads mnval, so the cosim checks it too.
 #
 # The last split load fails PMP on its first half, so it also takes a load
 # access fault while Ibex still issues the second half.
@@ -15,22 +15,22 @@
 #include "test_macros.h"
 
 #define BUF 0x80080000
-#define MCAUSE_NMI_INT_ECC 0xffffffe0
+#define MNCAUSE_NMI_INT_ECC 0xffffffe0
 
 # Register use:
 #   gp (TESTNUM) index of the check in progress, for the failure trace
 #   s0           BUF
 #   s9           number of load access faults taken
 #   s10          number of internal NMIs taken
-#   s11          mtval the NMI handler expects
+#   s11          mnval the NMI handler expects
 #   t1, t2       scratch inside the exception handler
 #   t5, t6       scratch inside the NMI handler
 
-# \insn from BUF + \offset must take one internal NMI with mtval
-# BUF + \mtval_offset and leave a0 unchanged.
-.macro CHECK_INTG_NMI idx, insn, offset, mtval_offset
+# \insn from BUF + \offset must take one internal NMI with mnval
+# BUF + \mnval_offset and leave a0 unchanged.
+.macro CHECK_INTG_NMI idx, insn, offset, mnval_offset
   li   gp, \idx
-  li   s11, BUF + \mtval_offset
+  li   s11, BUF + \mnval_offset
   li   a0, 0xa0a0a0a0
   mv   t3, s10
   \insn a0, \offset(s0)
@@ -52,6 +52,7 @@ RVTEST_CODE_BEGIN
 
   la   t0, vector_table
   csrw mtvec, t0
+  csrsi CSR_MNSTATUS, MNSTATUS_NMIE
   li   s0, BUF
   li   s9, 0
   li   s10, 0
@@ -114,13 +115,13 @@ exc_handler:
   mret
 
 nmi_handler:
-  csrr t5, mcause
-  li   t6, MCAUSE_NMI_INT_ECC
+  csrr t5, CSR_MNCAUSE
+  li   t6, MNCAUSE_NMI_INT_ECC
   bne  t5, t6, fail
-  csrr t5, mtval
+  csrr t5, CSR_MNVAL
   bne  t5, s11, fail
   addi s10, s10, 1
-  mret
+  MNRET
 
 RVTEST_CODE_END
 
