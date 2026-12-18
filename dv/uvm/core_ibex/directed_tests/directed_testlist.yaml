@@ -105,6 +105,35 @@
     RV32ZC: ["ibex_pkg::RV32ZcaZcmp", "ibex_pkg::RV32ZcaZcbZcmp"]
   sim_opts: +disable_cosim=1
 
+- test: cheriot_cap_basic
+  desc: >
+    Runs in CHERIoT mode from reset. Derives a 16-byte capability from the
+    root memory capability in mtdc, checks its address, bounds and tag, and
+    stores and loads through it. The test checks itself: the cosim does not
+    model CHERIoT yet.
+  iterations: 1
+  test_srcs: cheriot_cap_basic/cheriot_cap_basic.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_reset_clk_stopped
+  desc: >
+    cheriot_cap_basic with the CHERIoT enables driven as registers that reset
+    Off. Stops the clock, asserts and releases reset, then restarts the clock
+    and runs the program again.
+  iterations: 1
+  test_srcs: cheriot_cap_basic/cheriot_cap_basic.S
+  config: riscv-tests
+  rtl_test: core_ibex_reset_clk_stopped_test
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +cheriot_enable_reg=1 +disable_cosim=1
+            +disable_spurious_dside_responses=1
+
 - test: dummy_instr_minstret_test
   desc: >
     Dummy instructions must not be counted in minstret: the minstret delta
