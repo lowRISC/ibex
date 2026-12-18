@@ -1,0 +1,318 @@
+diff --git a/socket_packet_utils.c b/socket_packet_utils.c
+index 41ccaefd..61602148 100644
+--- a/socket_packet_utils.c
++++ b/socket_packet_utils.c
+@@ -33,37 +33,38 @@
+  * @BERI_LICENSE_HEADER_END@
+  */
+ 
+-#include <netinet/in.h>
+ #include <arpa/inet.h>
++#include <assert.h>
++#include <ctype.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <netinet/in.h>
++#include <signal.h>
++#include <stdint.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+-#include <stdint.h>
+-#include <ctype.h>
+-#include <assert.h>
+-#include <sys/types.h>
+-#include <sys/stat.h>
++#include <string.h>
+ #include <sys/socket.h>
++#include <sys/stat.h>
++#include <sys/types.h>
+ #include <sys/un.h>
+ #include <unistd.h>
+-#include <fcntl.h>
+-#include <errno.h>
+-#include <assert.h>
+-#include <signal.h>
+-#include <string.h>
+ 
+ // API
+ ////////////////////////////////////////////////////////////////////////////////
+ #ifdef __cplusplus
+ extern "C" {
+ #endif
+-  extern unsigned long long serv_socket_create(const char * name, unsigned int dflt_port);
+-  extern unsigned long long serv_socket_create_nameless(unsigned int dflt_port);
+-  extern inline void serv_socket_init(unsigned long long ptr);
+-  extern uint32_t serv_socket_get8(unsigned long long ptr);
+-  extern uint8_t serv_socket_put8(unsigned long long ptr, uint8_t byte);
+-  extern uint8_t serv_socket_put8_blocking(unsigned long long ptr, uint8_t byte);
+-  extern void serv_socket_getN(void* result, unsigned long long ptr, int nbytes);
+-  extern uint8_t serv_socket_putN(unsigned long long ptr, int nbytes, unsigned int* data);
++extern unsigned long long serv_socket_create(const char *name,
++                                             unsigned int dflt_port);
++extern unsigned long long serv_socket_create_nameless(unsigned int dflt_port);
++extern inline void serv_socket_init(unsigned long long ptr);
++extern uint32_t serv_socket_get8(unsigned long long ptr);
++extern uint8_t serv_socket_put8(unsigned long long ptr, uint8_t byte);
++extern uint8_t serv_socket_put8_blocking(unsigned long long ptr, uint8_t byte);
++extern void serv_socket_getN(void *result, unsigned long long ptr, int nbytes);
++extern uint8_t serv_socket_putN(unsigned long long ptr, int nbytes,
++                                unsigned int *data);
+ #ifdef __cplusplus
+ }
+ #endif
+@@ -72,30 +73,32 @@ extern "C" {
+ ////////////////////////////////////////////////////////////////////////////////
+ #define STR_BUFF_SZ 256
+ 
+-int getPortNumber(const char * name, unsigned int dflt_port)
+-{
+-  char env_var_name[STR_BUFF_SZ+5];
++int getPortNumber(const char *name, unsigned int dflt_port) {
++  char env_var_name[STR_BUFF_SZ + 5];
+   sprintf(env_var_name, "%s_PORT", name);
+-  char* s = getenv(env_var_name);
++  char *s = getenv(env_var_name);
+   int port = -1;
+-  if (s != NULL) port = atoi(s);
++  if (s != NULL)
++    port = atoi(s);
+   else {
+-    printf("---- %s environment variable not defined, using default port %d instead\n", env_var_name, dflt_port);
+-    port = (int) dflt_port;
++    printf(
++        "---- %s environment variable not defined, using default port %d "
++        "instead\n",
++        env_var_name, dflt_port);
++    port = (int)dflt_port;
+   }
+   assert(port >= 0 && port <= 65535);
+   return port;
+ }
+ 
+ // Make a socket non-blocking
+-void socketSetNonBlocking(int sock)
+-{
++void socketSetNonBlocking(int sock) {
+   int flags = fcntl(sock, F_GETFL, 0);
+   if (flags == -1) {
+     perror("fcntl");
+     exit(EXIT_FAILURE);
+   }
+-  int ret = fcntl(sock, F_SETFL, flags|O_NONBLOCK);
++  int ret = fcntl(sock, F_SETFL, flags | O_NONBLOCK);
+   if (ret == -1) {
+     perror("fcntl");
+     exit(EXIT_FAILURE);
+@@ -111,10 +114,11 @@ typedef struct {
+ } serv_socket_state_t;
+ 
+ // Accept connection
+-void acceptConnection(serv_socket_state_t * s)
+-{
+-  if (s->conn != -1) return;
+-  if (s->sock == -1) serv_socket_init((unsigned long long) s);
++void acceptConnection(serv_socket_state_t *s) {
++  if (s->conn != -1)
++    return;
++  if (s->sock == -1)
++    serv_socket_init((unsigned long long)s);
+ 
+   // Accept connection
+   s->conn = accept(s->sock, NULL, NULL);
+@@ -128,31 +132,32 @@ void acceptConnection(serv_socket_state_t * s)
+ 
+ // serv_socket API implementation
+ ////////////////////////////////////////////////////////////////////////////////
+-unsigned long long serv_socket_create(const char * name, unsigned int dflt_port)
+-{
+-  serv_socket_state_t * s = (serv_socket_state_t *) malloc (sizeof(serv_socket_state_t));
++unsigned long long serv_socket_create(const char *name,
++                                      unsigned int dflt_port) {
++  serv_socket_state_t *s =
++      (serv_socket_state_t *)malloc(sizeof(serv_socket_state_t));
+   if (strncpy(s->name, name, STR_BUFF_SZ) == NULL) {
+-    fprintf(stderr, "ERROR: could not copy the name when creating server state\n");
++    fprintf(stderr,
++            "ERROR: could not copy the name when creating server state\n");
+     exit(EXIT_FAILURE);
+   }
+   s->port = dflt_port;
+   s->sock = -1;
+   s->conn = -1;
+   printf("---- allocated socket for %s\n", s->name);
+-  return (unsigned long long) s;
++  return (unsigned long long)s;
+ }
+ 
+ // A wrapper for systems that don't allow passing strings (verilator?)
+-unsigned long long serv_socket_create_nameless(unsigned int dflt_port)
+-{
++unsigned long long serv_socket_create_nameless(unsigned int dflt_port) {
+   return serv_socket_create("RVFI_DII", dflt_port);
+ }
+ 
+ // Open, bind and listen
+-extern inline void serv_socket_init(unsigned long long ptr)
+-{
+-  serv_socket_state_t * s = (serv_socket_state_t *) ptr;
+-  if (s->sock != -1) return;
++extern inline void serv_socket_init(unsigned long long ptr) {
++  serv_socket_state_t *s = (serv_socket_state_t *)ptr;
++  if (s->sock != -1)
++    return;
+ 
+   // Ignore SIGPIPE
+   signal(SIGPIPE, SIG_IGN);
+@@ -177,7 +182,7 @@ extern inline void serv_socket_init(unsigned long long ptr)
+   sockAddr.sin_family = AF_INET;
+   sockAddr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+   sockAddr.sin_port = htons(s->port);
+-  int ret = bind(s->sock, (struct sockaddr *) &sockAddr, sizeof(sockAddr));
++  int ret = bind(s->sock, (struct sockaddr *)&sockAddr, sizeof(sockAddr));
+   if (ret == -1) {
+     perror("bind");
+     exit(EXIT_FAILURE);
+@@ -197,15 +202,15 @@ extern inline void serv_socket_init(unsigned long long ptr)
+ }
+ 
+ // Non-blocking read of 8 bits
+-uint32_t serv_socket_get8(unsigned long long ptr)
+-{
+-  serv_socket_state_t * s = (serv_socket_state_t *) ptr;
++uint32_t serv_socket_get8(unsigned long long ptr) {
++  serv_socket_state_t *s = (serv_socket_state_t *)ptr;
+   uint8_t byte;
+   acceptConnection(s);
+-  if (s->conn == -1) return -1;
++  if (s->conn == -1)
++    return -1;
+   int n = read(s->conn, &byte, 1);
+   if (n == 1)
+-    return (uint32_t) byte;
++    return (uint32_t)byte;
+   else if (!(n == -1 && errno == EAGAIN)) {
+     close(s->conn);
+     s->conn = -1;
+@@ -214,11 +219,11 @@ uint32_t serv_socket_get8(unsigned long long ptr)
+ }
+ 
+ // Non-blocking write of 8 bits
+-uint8_t serv_socket_put8(unsigned long long ptr, uint8_t byte)
+-{
+-  serv_socket_state_t * s = (serv_socket_state_t *) ptr;
++uint8_t serv_socket_put8(unsigned long long ptr, uint8_t byte) {
++  serv_socket_state_t *s = (serv_socket_state_t *)ptr;
+   acceptConnection(s);
+-  if (s->conn == -1) return 0;
++  if (s->conn == -1)
++    return 0;
+   int n = write(s->conn, &byte, 1);
+   if (n == 1)
+     return 1;
+@@ -230,29 +235,29 @@ uint8_t serv_socket_put8(unsigned long long ptr, uint8_t byte)
+ }
+ 
+ // Blocking write of 8 bits
+-uint8_t serv_socket_put8_blocking(unsigned long long ptr, uint8_t byte)
+-{
+-  serv_socket_state_t * s = (serv_socket_state_t *) ptr;
++uint8_t serv_socket_put8_blocking(unsigned long long ptr, uint8_t byte) {
++  serv_socket_state_t *s = (serv_socket_state_t *)ptr;
+   acceptConnection(s);
+-  if (s->conn == -1) return 0;
++  if (s->conn == -1)
++    return 0;
+   for (int i = 1; i <= 1000; i++) {
+     int n = write(s->conn, &byte, 1);
+-    if (n == 1) return 1;
+-    else if (!(n == -1 && errno == EAGAIN)) return 0;
++    if (n == 1)
++      return 1;
++    else if (!(n == -1 && errno == EAGAIN))
++      return 0;
+     usleep(1000000);
+   }
+   perror("Failed to send byte in socket");
+   return 0;
+ }
+ 
+-
+ // Try to read N bytes from socket, giving N+1 byte result. Bottom N
+ // bytes contain data and MSB is 0 if data is valid or non-zero if no
+ // data is available.  Non-blocking on N-byte boundaries.
+-void serv_socket_getN(void* result, unsigned long long ptr, int nbytes)
+-{
+-  serv_socket_state_t * s = (serv_socket_state_t *) ptr;
+-  uint8_t* bytes = (uint8_t*) result;
++void serv_socket_getN(void *result, unsigned long long ptr, int nbytes) {
++  serv_socket_state_t *s = (serv_socket_state_t *)ptr;
++  uint8_t *bytes = (uint8_t *)result;
+   acceptConnection(s);
+   if (s->conn == -1) {
+     bytes[nbytes] = 0xff;
+@@ -262,23 +267,21 @@ void serv_socket_getN(void* result, unsigned long long ptr, int nbytes)
+   if (count == nbytes) {
+     bytes[nbytes] = 0;
+     return;
+-  }
+-  else if (count > 0) {
++  } else if (count > 0) {
+     // Use blocking reads to get remaining data
+     fd_set fds;
+     FD_ZERO(&fds);
+     FD_SET(s->conn, &fds);
+     while (count < nbytes) {
+-      int res = select(s->conn+1, &fds, NULL, NULL, NULL);
++      int res = select(s->conn + 1, &fds, NULL, NULL, NULL);
+       assert(res >= 0);
+-      res = read(s->conn, &bytes[count], nbytes-count);
++      res = read(s->conn, &bytes[count], nbytes - count);
+       assert(res >= 0);
+       count += res;
+     }
+     bytes[nbytes] = 0;
+     return;
+-  }
+-  else {
++  } else {
+     bytes[nbytes] = 0xff;
+     if (!(count == -1 && errno == EAGAIN)) {
+       close(s->conn);
+@@ -290,12 +293,13 @@ void serv_socket_getN(void* result, unsigned long long ptr, int nbytes)
+ 
+ // Try to write N bytes to socket.  Non-blocking on N-bytes boundaries,
+ // returning 0 when no write performed.
+-uint8_t serv_socket_putN(unsigned long long ptr, int nbytes, unsigned int* data)
+-{
+-  serv_socket_state_t * s = (serv_socket_state_t *) ptr;
++uint8_t serv_socket_putN(unsigned long long ptr, int nbytes,
++                         unsigned int *data) {
++  serv_socket_state_t *s = (serv_socket_state_t *)ptr;
+   acceptConnection(s);
+-  if (s->conn == -1) return 0;
+-  uint8_t* bytes = (uint8_t*) data;
++  if (s->conn == -1)
++    return 0;
++  uint8_t *bytes = (uint8_t *)data;
+   int count = write(s->conn, bytes, nbytes);
+   if (count == nbytes)
+     return 1;
+@@ -305,15 +309,14 @@ uint8_t serv_socket_putN(unsigned long long ptr, int nbytes, unsigned int* data)
+     FD_ZERO(&fds);
+     FD_SET(s->conn, &fds);
+     while (count < nbytes) {
+-      int res = select(s->conn+1, NULL, &fds, NULL, NULL);
++      int res = select(s->conn + 1, NULL, &fds, NULL, NULL);
+       assert(res >= 0);
+-      res = write(s->conn, &bytes[count], nbytes-count);
++      res = write(s->conn, &bytes[count], nbytes - count);
+       assert(res >= 0);
+       count += res;
+     }
+     return 1;
+-  }
+-  else {
++  } else {
+     if (!(count == -1 && errno == EAGAIN)) {
+       close(s->conn);
+       s->conn = -1;
