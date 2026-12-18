@@ -101,3 +101,12 @@ lint_off -rule UNOPTFLAT -file "*/rtl/ibex_id_stage.sv"
 // the expression assigned to it outside of the always_comb block.
 lint_off -rule UNOPTFLAT -file "*/rtl/ibex_controller.sv"
          -match "*assign id_in_ready_o = ~stall & ~halt_if & ~retain_id;"
+
+//
+// en_wb_o is driven by instr_done. Verilator 5.048 reports en_wb_o for
+// paths associated with the instr_done and id_in_ready_o waivers above.
+// The original path passes through halt_if and the id_in_ready_o
+// assignment. After substituting that expression for its use in the
+// controller always_comb block, the remaining path passes through flush_id.
+lint_off -rule UNOPTFLAT -file "*/rtl/ibex_id_stage.sv"
+         -match "*en_wb_o*"
