@@ -715,12 +715,15 @@ module ibex_decoder import ibex_cheriot_pkg::*; #(
             default: csr_illegal = 1'b1;
           endcase
 
-          // always allow access to the following CSRs even without ASR permission
-          //   -- 0xC00-0xC9F (unprivileged read-only counters, per CHERIoT spec Table 7.1)
+          // Without ASR permission only counter reads are allowed: 0xC00-0xC9F and, as in the
+          // CHERIoT Sail model (ext_check_CSR), mcycle, minstret, mcycleh and minstreth.
+          // A CSR access is a read only for CSRRS/CSRRC (or the immediate forms) with rs1/uimm 0.
           csr_cheriot_always_ok_o = (BaseIsa == BaseIsaRV32IorCHERIoT) &
                                     (cheriot_enable_i == IbexMuBiOn) &
-                                    ((instr[31:28] == 4'hc) &&
-                                     ((instr[27] == 1'b0) || (instr[26:25] == 2'b00)));
+                                    (instr[13:12] != 2'b01) & (instr[19:15] == 5'b0) &
+                                    (((instr[31:28] == 4'hc) &&
+                                      ((instr[27] == 1'b0) || (instr[26:25] == 2'b00))) ||
+                                     (instr[31:20] inside {12'hb00, 12'hb02, 12'hb80, 12'hb82}));
 
           illegal_insn = csr_illegal;
         end
