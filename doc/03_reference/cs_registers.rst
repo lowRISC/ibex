@@ -268,17 +268,25 @@ CSR Address: ``0x342``
 
 Reset Value: ``0x0000_0000``
 
-+-------+-----+------------------------------------------------------------------+
-| Bit#  | R/W | Description                                                      |
-+-------+-----+------------------------------------------------------------------+
-| 31    | R   | **Interrupt:** This bit is set when the exception was triggered  |
-|       |     | by an interrupt.                                                 |
-+-------+-----+------------------------------------------------------------------+
-| 4:0   | R   | **Exception Code**                                               |
-+-------+-----+------------------------------------------------------------------+
++-------+------+------------------------------------------------------------------+
+| Bit#  | R/W  | Description                                                      |
++-------+------+------------------------------------------------------------------+
+| 31    | WLRL | **Interrupt:** This bit is set when the exception was triggered  |
+|       |      | by an interrupt.                                                 |
++-------+------+------------------------------------------------------------------+
+| 30:5  | WLRL | All ones for an internal interrupt (see                          |
+|       |      | :ref:`internal-interrupts`), otherwise all zeros.                |
++-------+------+------------------------------------------------------------------+
+| 4:0   | WLRL | **Exception Code**                                               |
++-------+------+------------------------------------------------------------------+
 
 When an exception is encountered, the corresponding exception code is stored in this register.
 
+On a write, bits 31 and 4:0 take the written value.
+Bits 30:5 are one if bits 31:30 are both written as one, otherwise they read zero.
+
+
+.. _csr-mtval:
 
 Machine Trap Value (mtval)
 --------------------------
@@ -289,9 +297,16 @@ Reset Value: ``0x0000_0000``
 
 When an exception is encountered, this register can hold exception-specific information to assist software in handling the trap.
 
+ * In the case of instruction fetch errors ``mtval`` holds the address of the faulting instruction, plus 2 if only the second half of an unaligned instruction caused the error.
  * In the case of errors in the load-store unit ``mtval`` holds the address of the transaction causing the error.
  * If this transaction is misaligned, ``mtval`` holds the address of the missing transaction part.
  * In the case of illegal instruction exceptions, ``mtval`` holds the actual faulting instruction.
+
+In CHERIoT mode (see :ref:`cheriot`) the following differ:
+
+ * For CHERIoT faults, ``mtval`` encodes the violation as described in :ref:`cheriot`.
+ * For illegal instruction exceptions, ``mtval`` is 0.
+ * For breakpoint exceptions (``ebreak`` not entering debug mode), ``mtval`` holds the address of the ``ebreak``.
 
 For all other exceptions, ``mtval`` is 0.
 

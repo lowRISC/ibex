@@ -348,6 +348,8 @@ CHERIoT violations produce RISC-V exceptions with ``mcause`` set to 0x1C (CHERIo
 | 0x18 | PERMIT_ACCESS_SYSTEM_REGISTERS violation                         |
 +------+------------------------------------------------------------------+
 
+Illegal instruction and breakpoint exceptions also set ``mtval`` differently than in RV32I mode, see :ref:`csr-mtval`.
+
 CSRs Added by CHERIoT
 ----------------------
 
