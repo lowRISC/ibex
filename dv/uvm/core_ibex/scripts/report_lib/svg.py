@@ -6,7 +6,7 @@ from textwrap import dedent
 import svg
 from functools import reduce
 from .util import css_red_green_gradient
-from typing import List, TextIO, Dict
+from typing import List, TextIO, Dict, Optional
 
 SVG_DASHBOARD_HEIGHT = 20
 SVG_DASHBOARD_GAP = 5
@@ -104,7 +104,7 @@ class Dashboard:
                       0) - self.element_gap
 
 def output_results_svg(test_summary_dict: Dict[str, Dict[str, int]],
-                       cov_summary_dict: Dict[str, float],
+                       cov_summary_dict: Optional[Dict[str, Optional[float]]],
                        dest: TextIO) -> None:
     '''Write an SVG summary dashboard for the given test and coverage results'''
 
@@ -126,22 +126,20 @@ def output_results_svg(test_summary_dict: Dict[str, Dict[str, int]],
 
 
     if cov_summary_dict:
-        code_coverage = sum([cov_summary_dict['block'],
-                cov_summary_dict['branch'],
-                cov_summary_dict['statement'],
-                cov_summary_dict['expression'],
-                cov_summary_dict['fsm']]) / 5
-
-
-        dashboard_elements.append(
-                DashboardElement("Functional Coverage",
-                    f"{cov_summary_dict['covergroup'] * 100:.1f}%", 150,
-                    value_colour = css_red_green_gradient(
-                        cov_summary_dict['covergroup'])))
-
-        dashboard_elements.append(
-                DashboardElement("Code Coverage", f"{code_coverage * 100:.1f}%",
-                    120, value_colour = css_red_green_gradient(code_coverage)))
+        # Keep the same five-metric average across runs. A partial average
+        # would change the denominator and make the results incomparable.
+        metrics = ('block', 'branch', 'statement', 'expression', 'fsm')
+        values = [cov_summary_dict[name] for name in metrics]
+        code_coverage = None if None in values else sum(values) / len(values)
+        for label, coverage, width in (
+                ('Functional Coverage', cov_summary_dict['covergroup'], 150),
+                ('Code Coverage', code_coverage, 120)):
+            if coverage is None:
+                dashboard_elements.append(DashboardElement(label, 'n/a', width))
+            else:
+                dashboard_elements.append(DashboardElement(
+                    label, f'{coverage * 100:.1f}%', width,
+                    value_colour=css_red_green_gradient(coverage)))
 
 
     regression_dashboard = Dashboard(dashboard_elements, SVG_DASHBOARD_GAP)

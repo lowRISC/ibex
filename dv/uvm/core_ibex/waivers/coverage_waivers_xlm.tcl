@@ -6,6 +6,9 @@
 exclude -type "prim_lfsr"
 exclude -type "prim_prince"
 
+# IMC applies the exclusions below but reports *E,EREXCE for items with hits.
+config refinement.warn_on_covered_exclusion -set false
+
 # The secded primitives are verified in OpenTitan using FPV
 exclude -type "prim_secded*"
 
@@ -15,6 +18,7 @@ exclude -type "core_ibex_pmp_fcov_if*" -metrics code:statement:fsm:assertion
 
 # RVFI signals not present in real design so not relevant to coverage closure
 exclude -type "ibex_top" -toggle "rvfi*"
+config refinement.warn_on_covered_exclusion -set true
 # hart_id_i and boot_addr_i are intended to be hard-wired inputs that do not
 # toggle
 exclude -type "ibex_top" -toggle "hart_id_i"
@@ -28,5 +32,3 @@ set waiver_dir [file dirname [file normalize [info script]]]
 # Waivers for code related to memory loading and obtaining scramble keys used by
 # the testbench environment
 load -refinement "$waiver_dir/aux_code.vRefine"
-# Waivers for unreachable code, created manually (via the IMC GUI)
-load -refinement "$waiver_dir/unr.vRefine"
