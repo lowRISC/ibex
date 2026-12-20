@@ -295,6 +295,16 @@ bool SpikeCosim::step(uint32_t write_reg, uint32_t write_reg_data, uint32_t pc,
   // We reached a retired instruction, so check spike and the dut behaved
   // consistently.
 
+  if (sync_trap) {
+    std::stringstream err_str;
+    err_str << "Unexpected synchronous trap at PC 0x" << std::hex << pc
+            << ": Spike retired an instruction";
+    errors.emplace_back(err_str.str());
+    // Keep checking this item so a PC or register mismatch is reported too.
+    // check_retired_instr rejects any accumulated errors before insn_cnt
+    // advances.
+  }
+
   if (!sync_trap && pc_is_mret(pc)) {
     change_cpuctrlsts_sync_exc_seen(false);
 
