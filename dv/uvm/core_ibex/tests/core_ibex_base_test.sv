@@ -335,6 +335,13 @@ class core_ibex_base_test extends uvm_test;
     end
   endtask : handle_reset
 
+  // Tests with more than one boot may require a result from each boot.
+  protected virtual task get_test_result(output bit result);
+    ibex_mem_intf_seq_item txn;
+    get_signature_header(cfg.signature_addr - 4, TEST_RESULT, test_done_port, txn);
+    result = txn.data[8];
+  endtask
+
   // Watch for all of the different criteria for test pass/failure here
   virtual task wait_for_test_done();
     longint timeout_timestamp, ts;
@@ -346,10 +353,7 @@ class core_ibex_base_test extends uvm_test;
       // Make use of the 'test_done_port' which subscribes to all memory interface items.
       // We can then watch for the correct message in isolation.
       begin
-        ibex_mem_intf_seq_item txn;
-        // The result has its own FIFO. Keep it out of the shared status and CSR queue.
-        get_signature_header(cfg.signature_addr - 4, TEST_RESULT, test_done_port, txn);
-        result = txn.data[8];
+        get_test_result(result);
         if (result == TEST_PASS) begin
           `uvm_info(`gfn, "Test done due to RISCV-DV handshake (payload=TEST_PASS)", UVM_LOW)
         end else if (result == TEST_FAIL) begin
