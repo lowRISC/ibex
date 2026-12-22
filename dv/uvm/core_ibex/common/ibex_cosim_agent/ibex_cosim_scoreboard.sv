@@ -349,6 +349,14 @@ class ibex_cosim_scoreboard extends uvm_scoreboard;
       return error;
   endfunction : get_cosim_error_str
 
+  // Called when the program ends the test. If it did so after a mid-test reset, it ran since then.
+  function void check_progress_since_reset();
+    if (cosim_generation > 1 && !cfg.relax_cosim_check) begin
+      `DV_CHECK_GT(riscv_cosim_get_insn_cnt(cosim_handle), 0,
+                   "Co-simulation matched no instructions since the last reset")
+    end
+  endfunction
+
   function void final_phase(uvm_phase phase);
     super.final_phase(phase);
 

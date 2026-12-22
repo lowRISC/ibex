@@ -366,6 +366,7 @@ class core_ibex_base_test extends uvm_test;
         result = signature_data_q.pop_front();
         if (result == TEST_PASS) begin
           `uvm_info(`gfn, "Test done due to RISCV-DV handshake (payload=TEST_PASS)", UVM_LOW)
+          env.cosim_agent.scoreboard.check_progress_since_reset();
         end else if (result == TEST_FAIL) begin
           `uvm_fatal(`gfn, "Test failed due to RISCV-DV handshake (payload=TEST_FAIL)")
         end else begin
