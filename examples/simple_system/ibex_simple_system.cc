@@ -58,6 +58,23 @@ std::string SimpleSystem::GetIsaString() const {
       break;
   }
 
+  switch (top.ibex_simple_system->RV32ZC) {
+    case 0:  // RV32Zca
+      break;
+
+    case 1:  // RV32ZcaZcb
+      extensions += "_Zcb";
+      break;
+
+    case 2:  // RV32ZcaZcmp
+      extensions += "_Zcmp";
+      break;
+
+    case 3:  // RV32ZcaZcbZcmp
+      extensions += "_Zcb_Zcmp";
+      break;
+  }
+
   return base + extensions;
 }
 

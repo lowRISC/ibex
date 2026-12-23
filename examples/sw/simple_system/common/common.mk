@@ -8,6 +8,7 @@ COMMON_SRCS = $(wildcard $(COMMON_DIR)/*.c)
 INCS := -I$(COMMON_DIR)
 
 # ARCH = rv32im_zicsr_zifencei # to disable compressed instructions
+# ARCH = rv32imc_zicsr_zifencei_zcb_zcmp # for configs with Zcb and Zcmp
 ARCH ?= rv32imc_zicsr_zifencei
 
 ifdef PROGRAM
