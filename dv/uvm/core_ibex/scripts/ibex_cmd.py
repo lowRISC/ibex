@@ -109,12 +109,24 @@ def get_isas_for_config(cfg: Config) -> Tuple[str, str]:
     if bitmanip_isa is None:
         raise ValueError(f'Unknown RV32B value ({cfg.rv32b}) in config YAML')
 
-    iss_isa = '_'.join([base_isa] + bitmanip_isa)
+    zc_mapping = {
+        'ibex_pkg::RV32Zca': [],
+        'ibex_pkg::RV32ZcaZcb': ['Zcb'],
+        'ibex_pkg::RV32ZcaZcmp': ['Zcmp'],
+        'ibex_pkg::RV32ZcaZcbZcmp': ['Zcb', 'Zcmp']
+    }
+
+    zc_isa = zc_mapping.get(cfg.rv32zc)
+    if zc_isa is None:
+        raise ValueError(f'Unknown RV32ZC value ({cfg.rv32zc}) in config YAML')
+
+    iss_isa = '_'.join([base_isa] + bitmanip_isa + zc_isa)
     # Clang only accepts lowercase ISA strings, and its 'b' covers just
     # Zba/Zbb/Zbs, so name each extension explicitly. Clang assembles CSR
     # instructions and fence.i without Zicsr/Zifencei, but GNU binutils only
     # decode them when the ELF's arch attribute names them.
-    toolchain_isa = '_'.join([base_isa, 'zicsr', 'zifencei'] + bitmanip_isa).lower()
+    toolchain_isa = '_'.join([base_isa, 'zicsr', 'zifencei'] + bitmanip_isa +
+                             zc_isa).lower()
 
     return (toolchain_isa, iss_isa)
 
