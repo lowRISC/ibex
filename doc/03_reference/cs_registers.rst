@@ -22,6 +22,10 @@ These are summarised in a separate table below.
 +---------+--------------------+--------+-----------------------------------------------+
 |  0x306  | ``mcounteren``     | WARL   | Machine Counter-Enable Register               |
 +---------+--------------------+--------+-----------------------------------------------+
+|  0x30A  | ``menvcfg``        | WARL   | Machine Environment Configuration (zero)      |
++---------+--------------------+--------+-----------------------------------------------+
+|  0x31A  | ``menvcfgh``       | WARL   | Upper 32 bits of ``menvcfg`` (zero)           |
++---------+--------------------+--------+-----------------------------------------------+
 |  0x320  | ``mcountinhibit``  | RW     | Machine Counter-Inhibit Register              |
 +---------+--------------------+--------+-----------------------------------------------+
 |  0x323  | ``mhpmevent3``     | WARL   | Machine Performance-Monitoring Event Selector |
@@ -142,6 +146,8 @@ These are summarised in a separate table below.
 |  0xF13  | ``mimpid``         | R      | Machine Implementation ID                     |
 +---------+--------------------+--------+-----------------------------------------------+
 |  0xF14  | ``mhartid``        | R      | Hardware Thread ID                            |
++---------+--------------------+--------+-----------------------------------------------+
+|  0xF15  | ``mconfigptr``     | R      | Configuration Data Structure Pointer (zero)   |
 +---------+--------------------+--------+-----------------------------------------------+
 |  0xFC0  | ``mnval``          | R      | Resumable NMI Trap Value (Custom CSR)         |
 +---------+--------------------+--------+-----------------------------------------------+
@@ -808,6 +814,20 @@ CSR Address: ``0xF14``
 
 Reads directly return the value of the ``hart_id_i`` input signal.
 See also :ref:`core-integration`.
+
+Machine Configuration Pointer (mconfigptr)
+------------------------------------------
+
+CSR Address: ``0xF15``
+
+Reads as zero: Ibex provides no configuration data structure.
+
+Machine Environment Configuration (menvcfg, menvcfgh)
+-----------------------------------------------------
+
+CSR Address: ``0x30A`` (``menvcfg``), ``0x31A`` (``menvcfgh``)
+
+Both read as zero and ignore writes.
 
 Machine Stack High Watermark (mshwm)
 -------------------------------------
