@@ -112,6 +112,32 @@ module core_ibex_tb_top;
     cheriot_enable = enable ? ibex_pkg::IbexMuBiOn : ibex_pkg::IbexMuBiOff;
   end
 
+  // Drive test_en_i in +test_en_pct percent of cycles (default 10) so the clock gates' test-enable
+  // term is exercised. It changes at the falling edge, when the generic gate's latch is
+  // transparent. It also selects the lockstep shadow core's reset, so it drops at once when reset
+  // is asserted and stays low for TestEnResetHold cycles after reset. It is never driven with a
+  // latch register file, whose write clock gates it would open.
+  localparam int unsigned TestEnResetHold = 100;
+  logic        test_en = 1'b0;
+  int unsigned test_en_pct;
+  int unsigned test_en_hold = TestEnResetHold;
+  initial begin
+    if (!$value$plusargs("test_en_pct=%d", test_en_pct)) test_en_pct = 10;
+    if (test_en_pct > 100) test_en_pct = 100;
+    if (RegFile == ibex_pkg::RegFileLatch) test_en_pct = 0;
+  end
+  always @(negedge clk or negedge rst_n) begin
+    if (rst_n !== 1'b1) begin
+      test_en_hold <= TestEnResetHold;
+      test_en      <= 1'b0;
+    end else if (test_en_hold != 0) begin
+      test_en_hold <= test_en_hold - 1;
+      test_en      <= 1'b0;
+    end else if (test_en_pct != 0) begin
+      test_en      <= $urandom_range(99) < test_en_pct;
+    end
+  end
+
   // Scrambling interface instantiation
   logic [ibex_pkg::SCRAMBLE_KEY_W-1:0]   scramble_key;
   logic [ibex_pkg::SCRAMBLE_NONCE_W-1:0] scramble_nonce;
@@ -158,7 +184,7 @@ module core_ibex_tb_top;
     .clk_i                     (clk                        ),
     .rst_ni                    (rst_n                      ),
 
-    .test_en_i                 (1'b0                       ),
+    .test_en_i                 (test_en                    ),
     .scan_rst_ni               (1'b1                       ),
     .ram_cfg_icache_tag_i      ('{default: prim_ram_1p_pkg::RAM_1P_CFG_REQ_DEFAULT}),
     .ram_cfg_icache_tag_o      (                           ),
@@ -244,7 +270,8 @@ module core_ibex_tb_top;
 
   // lockstep_cmp_en_o is a valid ibex_mubi_t, and Off without SecureIbex. With SecureIbex, it is
   // On from LockstepOffset + 1 core clock edges after reset, and the shadow bus outputs then repeat
-  // the main ones LockstepOffset core clock edges later. The core clock stops while it sleeps.
+  // the main ones LockstepOffset core clock edges later. The core clock stops while it sleeps,
+  // unless test_en_i holds its clock gate open.
   `ASSERT(LockstepCmpEnValid,
     lockstep_cmp_en inside {ibex_pkg::IbexMuBiOn, ibex_pkg::IbexMuBiOff}, clk, !rst_n)
   if (SecureIbex) begin : g_shadow_out_chk
@@ -265,7 +292,7 @@ module core_ibex_tb_top;
       if (!rst_n) begin
         main_out_q <= '{default: '0};
         core_edges <= 0;
-      end else if (!dut_if.core_sleep) begin
+      end else if (!dut_if.core_sleep || test_en) begin
         main_out_q[0] <= main_out;
         for (int i = 1; i < LockstepOffset; i++) main_out_q[i] <= main_out_q[i-1];
         if (core_edges <= LockstepOffset) core_edges <= core_edges + 1;
