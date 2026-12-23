@@ -151,6 +151,22 @@
     RV32ZC: ["ibex_pkg::RV32ZcaZcmp", "ibex_pkg::RV32ZcaZcbZcmp"]
   sim_opts: +disable_cosim=1
 
+- test: zcmp_push_pop_test
+  desc: >
+    cm.push, cm.pop, cm.popretz and cm.popret, each with every rlist
+    combined with every spimm, some right after a DIV and some back to back. The
+    program checks sp, the registers by value, the return, the saved slots
+    and the words around the frame against the Zc specification. The cosim
+    is off because it does not enable Zcmp.
+  iterations: 1
+  test_srcs: zcmp_push_pop_test/zcmp_push_pop_test.S
+  config: riscv-tests
+  timeout_s: 900
+  rtl_params:
+    PMPEnable: 1
+    RV32ZC: ["ibex_pkg::RV32ZcaZcmp", "ibex_pkg::RV32ZcaZcbZcmp"]
+  sim_opts: +disable_cosim=1
+
 - test: cheriot_cap_basic
   desc: >
     Runs in CHERIoT mode from reset. Derives a 16-byte capability from the
