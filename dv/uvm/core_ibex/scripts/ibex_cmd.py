@@ -75,6 +75,11 @@ def _get_x_opts(config_name: str, simulator: str, stage: str) -> str:
     output_type = (f'{simulator}_{stage}_opts'
                    if specify_which_opts else f'{simulator}_opts')
 
+    # Top-level -defparam overrides prevent Jasper UNR from matching
+    # the elaborated design to the Xcelium coverage snapshot.
+    if simulator == 'xlm':
+        output_type = 'xlm_define_opts'
+
     return _run_ibex_config(config_name, output_type)
 
 

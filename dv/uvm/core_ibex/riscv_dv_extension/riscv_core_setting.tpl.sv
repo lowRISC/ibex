@@ -60,6 +60,14 @@ riscv_instr_group_t supported_isa[$] = {RV32I, RV32M, RV32C
     ,RV32ZBA, RV32ZBB, RV32ZBC, RV32ZBS, RV32B};
 % endif
 
+// Zcb and Zcmp forms the core executes, kept out of the illegal instructions
+<% has_zcb = ibex_config['RV32ZC'] in ('ibex_pkg::RV32ZcaZcb', 'ibex_pkg::RV32ZcaZcbZcmp') %>\
+bit support_zcb = ${int(has_zcb)};
+bit support_zcb_mul = ${int(has_zcb and ibex_config['RV32M'] != 'ibex_pkg::RV32MNone')};
+bit support_zcb_zbb = ${int(has_zcb and ibex_config['RV32B'] != 'ibex_pkg::RV32BNone')};
+<% has_zcmp = ibex_config['RV32ZC'] in ('ibex_pkg::RV32ZcaZcmp', 'ibex_pkg::RV32ZcaZcbZcmp') %>\
+bit support_zcmp = ${int(has_zcmp)};
+
 // Interrupt mode support
 mtvec_mode_t supported_interrupt_mode[$] = {VECTORED};
 
