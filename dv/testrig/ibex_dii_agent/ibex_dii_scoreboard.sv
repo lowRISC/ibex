@@ -23,14 +23,13 @@
 //   +dii_sb_corrupt=<n>             corrupt the RTL side of the n-th retired instruction (1-based)
 //                                   that exercises the chosen field
 //   +dii_sb_corrupt_field=<field>   rd | pc | trap | mem | insn | rdtag | wtag | intr | mode
-//                                   (default rd; rdtag/wtag need the CHERIoT flavour; intr: see
-//                                   check_interrupt; mode: the privilege check)
-//   +dii_sb_max_errors=<n>          print only the first n mismatches (default 100); all are counted
+//                                   (default rd; rdtag/wtag require the CHERIoT flavour)
+//   +dii_sb_max_errors=<n>          print the first n mismatches (default 100); count all
 //
 // Diagnosis:
 //   +dii_sb_history=<n>             after each of the first 10 printed mismatches, print the last n
 //                                   compared retirements and resets (RTL side: pc, insn, rs1, rd,
-//                                   trap), oldest first (default 16; 0 turns it off). A mismatch on a
+//                                   trap), oldest first (default 16; 0 disables). A mismatch on a
 //                                   read often comes from an earlier write the two sides kept
 //                                   differently, which the mismatch line alone does not show.
 class ibex_dii_scoreboard extends uvm_scoreboard;
@@ -45,6 +44,9 @@ class ibex_dii_scoreboard extends uvm_scoreboard;
 
   int unsigned num_steps;
   int unsigned num_mismatches;
+  // Retirements seen, counted across resets: each mismatch names its retirement, so a grader can
+  // tie it to a requested corruption even when a PC recurs in a loop or after a reset.
+  int unsigned num_retired;
 
   // Words the core has taken (dii_ack) and not yet retired, oldest first.
   protected bit [31:0] injected_q[$];
@@ -56,6 +58,12 @@ class ibex_dii_scoreboard extends uvm_scoreboard;
   // The last history_len retirements and resets, oldest first (+dii_sb_history).
   int unsigned history_len = 16;
   protected string history_q[$];
+  // Per test: the model took a trap with an invalid trap vector (the core's fatal condition), and
+  // the core's public major internal alert rose (event from core_ibex_testrig_tb_top).
+  protected bit          fatal_predicted, fatal_seen;
+  protected int unsigned fatal_ret;
+  protected bit [31:0]   fatal_pc, fatal_insn;
+  protected uvm_event    alert_major_internal_ev;
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
@@ -78,6 +86,11 @@ class ibex_dii_scoreboard extends uvm_scoreboard;
   // The model's privilege now, as rvfi_mode encodes it (0 U, 1 S, 3 M).
   virtual function bit [1:0] model_priv();
     return 2'b11;
+  endfunction
+
+  // Whether the model's trap vector can be taken without the core's fatal alert.
+  virtual function bit model_trap_vector_valid();
+    return 1'b1;
   endfunction
 
   // Step the model over one retired instruction, executing insn. Flavour-specific checks append
@@ -107,6 +120,7 @@ class ibex_dii_scoreboard extends uvm_scoreboard;
     if (!uvm_config_db#(int)::get(this, "", "mhpm_counter_num", mhpm_counter_num)) begin
       `uvm_fatal(`gfn, "mhpm_counter_num must be set by the testbench top")
     end
+    alert_major_internal_ev = uvm_event_pool::get_global("alert_major_internal");
   endfunction
 
   protected function void add_history(string line);
@@ -122,11 +136,18 @@ class ibex_dii_scoreboard extends uvm_scoreboard;
     // cycle late (clocking block), and the driver asserts reset on exactly that cycle, so on
     // negedge the test's last instruction has not been stepped yet.
     clk_vif.wait_for_reset();
+    fork
+      forever begin
+        alert_major_internal_ev.wait_trigger();
+        fatal_seen = 1'b1;
+      end
+    join_none
     forever begin
       @(posedge clk_vif.rst_n);
+      check_fatal_alert();
       // Every test ends with all its instructions retired (the driver drains before the reset).
       if (injected_q.size() != 0) begin
-        report_mismatch(32'h0, injected_q[0], $sformatf(
+        report_mismatch(num_retired, 32'h0, injected_q[0], $sformatf(
             "%0d injected instruction(s) never retired before the reset, first 0x%08x",
             injected_q.size(), injected_q[0]));
         injected_q.delete();
@@ -181,10 +202,36 @@ class ibex_dii_scoreboard extends uvm_scoreboard;
     return 1'b1;
   endfunction
 
-  protected function void report_mismatch(bit [31:0] pc, bit [31:0] insn, string msg);
+  // After a model step: a trap or interrupt entry through an invalid vector must raise the alert.
+  protected function void predict_fatal(ibex_rvfi_seq_item rtl, model_result_t model);
+    if (!model.trap || fatal_predicted || model_trap_vector_valid()) return;
+    fatal_predicted = 1'b1;
+    fatal_ret       = num_retired;
+    fatal_pc        = rtl.pc;
+    fatal_insn      = rtl.insn;
+    `uvm_info(`gfn, $sformatf("retirement %0d pc=0x%08x insn=0x%08x: %s", num_retired, rtl.pc,
+                              rtl.insn, "trap with MTCC untagged, major internal alert expected"),
+              UVM_NONE)
+  endfunction
+
+  // At the end of each test: the alert rose exactly when the model predicted it.
+  protected function void check_fatal_alert();
+    if (fatal_predicted && !fatal_seen) begin
+      report_mismatch(fatal_ret, fatal_pc, fatal_insn,
+                      "major internal alert: rtl=0 model=1 (trap with an invalid vector)");
+    end else if (fatal_seen && !fatal_predicted) begin
+      report_mismatch(num_retired, 32'h0, 32'h0, "major internal alert: rtl=1 model=0");
+    end
+    fatal_predicted = 1'b0;
+    fatal_seen      = 1'b0;
+  endfunction
+
+  protected function void report_mismatch(int unsigned retirement, bit [31:0] pc, bit [31:0] insn,
+                                         string msg);
     num_mismatches++;
     if (num_mismatches <= max_errors) begin
-      `uvm_error(`gfn, $sformatf("pc=0x%08x insn=0x%08x: %s", pc, insn, msg))
+      `uvm_error(`gfn, $sformatf("retirement %0d pc=0x%08x insn=0x%08x: %s", retirement, pc, insn,
+                                 msg))
       if (num_mismatches <= 10 && history_q.size() != 0) begin
         string h = $sformatf("last %0d retirements before it (RTL side, oldest first):",
                              history_q.size());
@@ -207,37 +254,43 @@ class ibex_dii_scoreboard extends uvm_scoreboard;
 
     if (item.irq_only) return;
 
+    num_retired++;
     rtl = cmp.maybe_corrupt(item, info);
-    if (info != "") `uvm_info(`gfn, {"+dii_sb_corrupt: ", info}, UVM_NONE)
+    if (info != "") begin
+      `uvm_info(`gfn, $sformatf("+dii_sb_corrupt: retirement %0d: %s", num_retired, info), UVM_NONE)
+    end
     if (take_injected(rtl, step_insn, errs)) begin
       bit entered;
       cmp.check_trap_target(rtl, errs);
       model_step(rtl, step_insn, model, errs);
+      predict_fatal(rtl, model);
       entered = model.async_entry;
       if (entered) begin
         num_interrupts++;
         if (model.pc_wdata != rtl.pc) begin
           errs.push_back($sformatf("interrupt vector: rtl=0x%08x model=0x%08x",
-                               rtl.pc, model.pc_wdata));
+                                  rtl.pc, model.pc_wdata));
         end
         model_step(rtl, step_insn, model, errs);
+        predict_fatal(rtl, model);
         if (model.async_entry) errs.push_back("second interrupt before the handler instruction");
       end
       if (entered != rtl.intr) begin
         errs.push_back($sformatf("interrupt entry: rtl=%0b Sail=%0b pending=0x%08x",
-                               rtl.intr, entered, irq_mip));
+                                rtl.intr, entered, irq_mip));
       end
-      if (rtl.mode != model.mode)
-        errs.push_back($sformatf("privilege: rtl=%0d model=%0d",
-                               rtl.mode, model.mode));
-      if (rtl.pc != model.pc_rdata)
+      if (rtl.mode != model.mode) begin
+        errs.push_back($sformatf("privilege: rtl=%0d model=%0d", rtl.mode, model.mode));
+      end
+      if (rtl.pc != model.pc_rdata) begin
         errs.push_back($sformatf("instruction PC: rtl=0x%08x model=0x%08x",
-                               rtl.pc, model.pc_rdata));
+                                rtl.pc, model.pc_rdata));
+      end
       cmp.compare(rtl, model, errs);
       num_steps++;
     end
 
-    foreach (errs[i]) report_mismatch(rtl.pc, rtl.insn, errs[i]);
+    foreach (errs[i]) report_mismatch(num_retired, rtl.pc, rtl.insn, errs[i]);
     add_history($sformatf("pc=0x%08x insn=0x%08x rs1=x%0d:0x%08x rd=x%0d:0x%08x%s%s", rtl.pc,
                           rtl.insn, rtl.rs1_addr, rtl.rs1_data, rtl.rd_addr, rtl.rd_wdata,
                           rtl.trap ? " trap" : "", errs.size() != 0 ? " MISMATCH" : ""));
@@ -246,6 +299,7 @@ class ibex_dii_scoreboard extends uvm_scoreboard;
   virtual function void check_phase(uvm_phase phase);
     string never_applied;
     super.check_phase(phase);
+    check_fatal_alert();
     if (num_steps == 0) begin
       `uvm_error(`gfn, "No instructions were compared: the run checked nothing")
     end
@@ -279,6 +333,11 @@ class ibex_dii_cheriot_sail_scoreboard extends ibex_dii_scoreboard;
 
   virtual function bit [1:0] model_priv();
     return 2'(cheriot_sail_cosim_get_priv());
+  endfunction
+
+  // CHERIoT-Ibex raises its fatal alert on a trap taken while MTCC is untagged.
+  virtual function bit model_trap_vector_valid();
+    return cheriot_sail_cosim_get_mtcc_tag();
   endfunction
 
   virtual function void model_step(ibex_rvfi_seq_item item, bit [31:0] insn,

@@ -2,19 +2,20 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
-# RV32 CHERIoT Ibex configuration used in TestRIG.
+# Machine ISA and upper status of Ibex in RISC-V mode in TestRIG: RV32I with M, C, B and User
+# mode.
 #>QCVENGINE_TEST_V2.0
 #>START_NO_SHRINK
 .4byte 0xfff00093 # addi x1,x0,-1
 #>START_ASSERT_LAST_VAL
 .4byte 0x301022f3 # csrrs x5,misa,x0
-#>END_ASSERT_LAST_VAL rd_wdata == 0x40801016 "configured ISA and RV32 width"
+#>END_ASSERT_LAST_VAL rd_wdata == 0x40101106 "configured ISA and RV32 width"
 #>START_ASSERT_LAST_VAL
 .4byte 0x30109373 # csrrw x6,misa,x1
-#>END_ASSERT_LAST_VAL rd_wdata == 0x40801016 "write returns the original ISA"
+#>END_ASSERT_LAST_VAL rd_wdata == 0x40101106 "write returns the original ISA"
 #>START_ASSERT_LAST_VAL
 .4byte 0x301023f3 # csrrs x7,misa,x0
-#>END_ASSERT_LAST_VAL rd_wdata == 0x40801016 "ISA remains hardwired"
+#>END_ASSERT_LAST_VAL rd_wdata == 0x40101106 "ISA remains hardwired"
 #>START_ASSERT_LAST_VAL
 .4byte 0x310022f3 # csrrs x5,mstatush,x0
 #>END_ASSERT_LAST_VAL rd_wdata == 0x0 "upper machine status reads as zero"

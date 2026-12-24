@@ -9,7 +9,9 @@
 // Runtime plusargs (besides the agent's and the scoreboard's):
 //   +dii_intg_corrupt=<n>  flip one integrity bit of the n-th load response (1-based, counted over
 //                          the whole run). Fault injection for the bus-integrity check: the core
-//                          must raise alert_major_bus_o and the alert check below must fail the run.
+//                          must raise alert_major_bus_o, which the alert check below reports.
+//   +rvfi_x_trap=<n>       drive X on rvfi trap for the n-th retirement (1-based, whole run).
+//                          Fault injection for the RVFI monitor's four-state check (Xcelium).
 
 `define BOOT_ADDR 32'h8000_0000
 
@@ -107,6 +109,8 @@ module core_ibex_testrig_tb_top;
   logic [31:0] revbm_addr;
   logic [31:0] revbm_rdata;
   logic [6:0]  revbm_rdata_intg;
+  logic        revbm_err;
+  logic [31:0] revbm_heap_base;
 
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
@@ -184,7 +188,15 @@ module core_ibex_testrig_tb_top;
   end
 
   logic alert_minor, alert_major_internal, alert_major_bus;
-  logic revbm_inj_err;
+
+  // TestRIG gives the reference model no revocation bitmap, so the responder may only answer
+  // with an empty bitmap and no errors (+revbm_mode=off, the default); anything else would make
+  // the core revoke capabilities that Sail keeps.
+  initial begin
+    if (ibex_revbm_pkg::is_active()) begin
+      $fatal(1, "TestRIG supports +revbm_mode=off only: the Sail model is given no bitmap");
+    end
+  end
 
   ibex_top_tracing #(
     .PMPEnable        ( PMPEnable              ),
@@ -235,7 +247,7 @@ module core_ibex_testrig_tb_top;
 
     .hart_id_i                 ('0),
     .boot_addr_i               (`BOOT_ADDR),
-    .trvk_heap_base_addr_i     (32'b0),
+    .trvk_heap_base_addr_i     (revbm_heap_base),
 
     .instr_req_o               (instr_req),
     .instr_gnt_i               (instr_gnt),
@@ -265,7 +277,7 @@ module core_ibex_testrig_tb_top;
     .trvk_revbm_addr_o         (revbm_addr),
     .trvk_revbm_rdata_i        (revbm_rdata),
     .trvk_revbm_rdata_intg_i   (revbm_rdata_intg),
-    .trvk_revbm_err_i          (1'b0),
+    .trvk_revbm_err_i          (revbm_err),
 
     .irq_software_i            (dii_if.irq_software),
     .irq_timer_i               (dii_if.irq_timer),
@@ -307,7 +319,9 @@ module core_ibex_testrig_tb_top;
   );
 
   // Serve revocation bitmap requests from the configured responder.
-  ibex_revbm_responder u_revbm_responder (
+  ibex_revbm_responder #(
+    .MemECC (MemECC)
+  ) u_revbm_responder (
     .clk_i              (clk             ),
     .rst_ni             (rst_n           ),
     .revbm_req_i        (revbm_req       ),
@@ -316,9 +330,9 @@ module core_ibex_testrig_tb_top;
     .revbm_addr_i       (revbm_addr      ),
     .revbm_rdata_o      (revbm_rdata     ),
     .revbm_rdata_intg_o (revbm_rdata_intg),
-    .revbm_err_o        (                ),
-    .heap_base_o        (                ),
-    .inj_err_o          (revbm_inj_err   )
+    .revbm_err_o        (revbm_err       ),
+    .heap_base_o        (revbm_heap_base ),
+    .inj_err_o          (                )
   );
 
   // Sparse data + tag memory, emptied on every reset. Each DII test starts from a reset and
@@ -385,10 +399,8 @@ module core_ibex_testrig_tb_top;
                                  load_rsp_count + 1 == intg_corrupt_n) ? 7'b000_0001 : 7'b0;
   always @(posedge clk) begin
     if (data_rdata_intg_flip != '0) begin
-      $display(
-          {"[tb] +dii_intg_corrupt=%0d: flipped data_rdata_intg bit 0 of load response ",
-           "%0d (addr 0x%08h)"},
-               intg_corrupt_n, load_rsp_count + 1, data_addr_q);
+      $display("[tb] +dii_intg_corrupt=%0d: flipped data_rdata_intg bit 0 of load response %0d %s",
+               intg_corrupt_n, load_rsp_count + 1, $sformatf("(addr 0x%08h)", data_addr_q));
     end
   end
   final begin
@@ -441,6 +453,19 @@ module core_ibex_testrig_tb_top;
   assign rvfi_if.mem_is_cap              = dut.rvfi_mem_is_cap;
   assign rvfi_if.mem_rcap                = cheriot_cap_to_mem(dut.rvfi_mem_rcap);
   assign rvfi_if.mem_wcap                = cheriot_cap_to_mem(dut.rvfi_mem_wcap);
+
+  // +rvfi_x_trap=<n>: X on trap from the negedge before the n-th retirement is sampled to the next.
+  int unsigned rvfi_x_trap_n;
+  initial begin
+    if ($value$plusargs("rvfi_x_trap=%d", rvfi_x_trap_n) && rvfi_x_trap_n != 0) begin
+      repeat (rvfi_x_trap_n) @(negedge clk iff (rst_n && dut.rvfi_valid));
+      force rvfi_if.trap = 1'bx;
+      $display("[tb] +rvfi_x_trap=%0d: rvfi trap driven X at %0t (pc 0x%08h)", rvfi_x_trap_n,
+               $time, dut.rvfi_pc_rdata);
+      @(negedge clk);
+      release rvfi_if.trap;
+    end
+  end
 
   // DII injection point. ICache = 0: the prefetch buffer's fetch FIFO (ibex_fetch_fifo.sv).
   // ICache = 1: there is no prefetch buffer, so the ICache's output stage (ibex_icache.sv) takes
@@ -557,22 +582,27 @@ module core_ibex_testrig_tb_top;
     end
   end
 
-  // Grade alerts at the public interface. Internal sources above are diagnostic only.
-  // A test that expects an architectural fatal condition needs a dedicated expectation.
-  logic alert_seen_q;
+  // Grade alerts at the public interface. Internal sources above are diagnostic only. No
+  // stimulus here may raise minor or bus; the +dii_intg_corrupt control must raise bus
+  // (run_pair.py --expect alert-bus). The scoreboard predicts major internal from the model.
+  logic alert_seen_q, alert_major_internal_q;
   always @(posedge clk or negedge rst_n) begin : NoAlertsTriggered_A
     logic alert_now;
     if (!rst_n) begin
-      alert_seen_q <= 1'b0;
+      alert_seen_q           <= 1'b0;
+      alert_major_internal_q <= 1'b0;
     end else begin
-      alert_now = alert_minor || alert_major_internal ||
-                  (alert_major_bus && !revbm_inj_err);
+      alert_now = alert_minor || alert_major_bus;
       if (alert_now && !alert_seen_q) begin
         uvm_pkg::uvm_report_error("NoAlertsTriggered",
           $sformatf("core alert raised: minor=%b major_internal=%b major_bus=%b", alert_minor,
                     alert_major_internal, alert_major_bus));
       end
-      alert_seen_q <= alert_now;
+      if (alert_major_internal && !alert_major_internal_q) begin
+        uvm_pkg::uvm_event_pool::get_global("alert_major_internal").trigger();
+      end
+      alert_seen_q           <= alert_now;
+      alert_major_internal_q <= alert_major_internal;
     end
   end
 
@@ -603,6 +633,7 @@ module core_ibex_testrig_tb_top;
     // For both scoreboards: the event counters the models implement.
     uvm_config_db#(int)::set(null, "*", "mhpm_counter_num", int'(MHPMCounterNum));
 
+    uvm_config_db#(bit)::set(null, "*", "secure_ibex", SecureIbex);
     run_test();
   end
 

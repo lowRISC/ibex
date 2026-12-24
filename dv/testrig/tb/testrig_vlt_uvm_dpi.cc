@@ -10,9 +10,9 @@
 
 // UVM DPI for the TestRIG build in testrig_vlt_build.sh:
 // $UVM_HOME/dpi/uvm_dpi.cc without uvm_hdl.c. uvm_hdl.c only has
-// VCS/Questa/Xcelium back ends (#error otherwise); the TestRIG bench makes no
-// uvm_hdl_* calls, so the SV side is built with UVM_HDL_NO_DPI. What is kept is
-// what the bench needs: the command-line processor (+uvm_set_type_override,
+// VCS/Questa/Xcelium back ends (#error otherwise); the Verilator tests use
+// UVM_HDL_NO_DPI. The MEIE fault sequence runs on Xcelium. What is kept is what
+// the bench needs: the command-line processor (+uvm_set_type_override,
 // +UVM_TESTNAME, ...), which reads the simulator's arguments through
 // vpi_get_vlog_info, plus the regex helpers.
 

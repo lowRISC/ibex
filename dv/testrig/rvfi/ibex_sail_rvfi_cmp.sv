@@ -3,9 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Compares one retired instruction as ibex reported it on RVFI against the RVFI execution packet
-// a Sail model produced for the same instruction word. Shared by the TestRIG scoreboard
-// (ibex_dii_scoreboard) and the UVM cosim scoreboard's RISC-V Sail checker, so the two benches
-// cannot drift apart in what they accept as a match.
+// a Sail model produced for the same instruction word. The TestRIG scoreboard
+// (ibex_dii_scoreboard) uses this comparison for both Sail configurations.
 //
 // Checked: trap, next PC, integer destination (address and data), capability destination
 // (CHERIoT) and memory access (masks, address, data). Every exclusion is listed where it is made,
@@ -108,8 +107,7 @@ class ibex_sail_rvfi_cmp extends uvm_object;
       "rdtag": applicable = !item.trap && item.rd_addr != 0 && !item.rd_wcap[32] &&
                             !is_counter_csr_read(item.insn);
       "wtag":  applicable = !item.trap && item.mem_is_cap && item.mem_wmask != 0;
-      // Not after a trap either: ibex_dii_scoreboard check_interrupt() ignores rvfi_intr there, so
-      // a flip would be applied and never seen.
+      // Select an ordinary retirement for the synthetic interrupt indication.
       "intr":  applicable = !item.trap && !prev_trap;
       default: applicable = 1'b1;
     endcase

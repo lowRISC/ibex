@@ -67,7 +67,6 @@ void write_mem(uint64_t addr, uint64_t byte_val);
 
 static bool s_initialized = false;
 static int64_t s_step_no = 0;
-// The DUT's pending interrupts (set_mip), applied at each step.
 static std::vector<std::string> s_errors;
 
 // Applied by the next init. The defaults are the TestRIG bench's
