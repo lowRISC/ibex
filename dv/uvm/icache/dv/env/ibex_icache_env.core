@@ -16,6 +16,7 @@ filesets:
       - ibex_icache_env_pkg.sv
       - ibex_icache_ram_if.sv
       - ibex_icache_env_cfg.sv: {is_include_file: true}
+      - ibex_icache_grant_history.sv: {is_include_file: true}
       - ibex_icache_env_cov.sv: {is_include_file: true}
       - ibex_icache_virtual_sequencer.sv: {is_include_file: true}
       - ibex_icache_scoreboard.sv: {is_include_file: true}

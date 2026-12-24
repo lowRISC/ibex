@@ -33,6 +33,7 @@ package ibex_icache_env_pkg;
 
   // package sources
   `include "ibex_icache_env_cfg.sv"
+  `include "ibex_icache_grant_history.sv"
   `include "ibex_icache_env_cov.sv"
   `include "ibex_icache_virtual_sequencer.sv"
   `include "ibex_icache_scoreboard.sv"

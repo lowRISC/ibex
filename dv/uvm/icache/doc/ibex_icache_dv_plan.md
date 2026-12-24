@@ -167,6 +167,25 @@ Coverpoints will be created at two levels, ICache top level and individual fill 
 * `cp_state_when_inval_start` - State of the fill buffer when cache invalidation begins
 * `cp_starting_beat` - Beat fill buffer started on and hence sent its first request for (which may be part way through a line)
 
+#### Invalidation coverage
+
+The `ibex_icache_invalidation` test keeps caching enabled and revisits a constrained set of addresses.
+On each rising clock edge, `ibex_icache_env_cov` observes the core and memory interfaces together.
+For `inval_refetch_cg`, a grant requires both request and grant with caching enabled.
+Exclude grants while invalidate is high, including the first cycle of the pulse.
+Count each line once when it has grants in both adjacent intervals.
+Reset clears both intervals and a new pulse replaces the previous snapshot.
+
+This measures repeated line addresses. A grant may belong to an incomplete fill or a line that was later evicted.
+The scoreboard checks returned data independently.
+
+**Coverpoints**
+* `cp_inval_while_busy` - Busy on the first clock edge of the invalidate pulse
+* `cp_first_grant` - Whether the repeat was the first enabled grant after the pulse
+
+**Crosses**
+* `inval_refetch_cross` - Cross of the two
+
 
 ### Self-checking strategy
 #### Scoreboard
