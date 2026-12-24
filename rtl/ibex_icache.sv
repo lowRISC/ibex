@@ -1074,10 +1074,43 @@ module ibex_icache import ibex_pkg::*; #(
   // (e.g. cache hit data can become available ahead of an older outstanding miss).
   assign data_valid = |fill_out_arb;
 
+`ifdef DII_SIM
+  // Offer the injected word until scalar acceptance or the first accepted Zcmp micro-op.
+  logic [31:0] dii_insn;
+  logic        dii_valid;
+  logic        dii_ack;
+  logic        dii_uop_first;
+  logic        dii_expanding;
+
+  logic        dii_taken_q;
+  logic        dii_avail;
+  logic        dii_compressed;
+  logic        dii_ready;
+
+  assign dii_avail      = (dii_valid && !dii_taken_q) || dii_expanding;
+  assign dii_compressed = (dii_insn[1:0] != 2'b11);
+  assign dii_ready      = ready_i & dii_avail;
+  assign dii_ack        = valid_o && (dii_uop_first || (ready_i && !branch_i && !dii_expanding));
+
+  always_ff @(posedge clk_i or negedge rst_ni) begin : dii_ff
+    if (!rst_ni) begin
+      dii_taken_q <= 1'b0;
+    end else if (!dii_valid) begin
+      dii_taken_q <= 1'b0;
+    end else if (dii_ack) begin
+      dii_taken_q <= 1'b1;
+    end
+  end
+`endif
+
   // Skid buffer data
   assign skid_data_d = output_data[31:16];
 
+`ifdef DII_SIM
+  assign skid_en     = data_valid & (dii_ready | skid_ready);
+`else
   assign skid_en     = data_valid & (ready_i | skid_ready);
+`endif
 
   if (ResetAll) begin : g_skid_data_ra
     always_ff @(posedge clk_i or negedge rst_ni) begin
@@ -1100,11 +1133,27 @@ module ibex_icache import ibex_pkg::*; #(
 
   // The data in the skid buffer is ready if it's a complete compressed instruction or if there's
   // an error (no need to wait for the second half)
+`ifdef DII_SIM
+  assign skid_complete_instr = skid_valid_q & (dii_compressed | skid_err_q);
+`else
   assign skid_complete_instr = skid_valid_q & ((skid_data_q[1:0] != 2'b11) | skid_err_q);
+`endif
 
   // Data can be loaded into the skid buffer for an unaligned uncompressed instruction
   assign skid_ready = output_addr_q[1] & ~skid_valid_q & (~output_compressed | output_err);
 
+`ifdef DII_SIM
+  assign output_ready = (dii_ready | skid_ready) & ~skid_complete_instr;
+
+  assign output_compressed = dii_compressed;
+
+  assign skid_valid_d =
+      branch_i ? 1'b0 :
+      (skid_valid_q ? ~(dii_ready & (dii_compressed | skid_err_q)) :
+                      (data_valid &
+                       (((output_addr_q[1] & (~output_compressed | output_err)) |
+                        (~output_addr_q[1] & output_compressed & ~output_err & dii_ready)))));
+`else
   assign output_ready = (ready_i | skid_ready) & ~skid_complete_instr;
 
   assign output_compressed = (rdata_o[1:0] != 2'b11);
@@ -1120,6 +1169,7 @@ module ibex_icache import ibex_pkg::*; #(
                        (((output_addr_q[1] & (~output_compressed | output_err)) |
                         // - a compressed instruction misaligns the stream
                         (~output_addr_q[1] & output_compressed & ~output_err & ready_i)))));
+`endif
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
@@ -1129,6 +1179,13 @@ module ibex_icache import ibex_pkg::*; #(
     end
   end
 
+  logic upper_half_compressed;
+`ifdef DII_SIM
+  assign upper_half_compressed = dii_compressed;
+`else
+  assign upper_half_compressed = output_data[17:16] != 2'b11;
+`endif
+
   // Signal that valid data is available to the IF stage
   // Note that if the first half of an unaligned instruction reports an error, we do not need
   // to wait for the second half
@@ -1137,7 +1194,7 @@ module ibex_icache import ibex_pkg::*; #(
                         // Output data available and, output stream aligned, or skid data available,
                         (data_valid & (~output_addr_q[1] | skid_valid_q |
                                        // or this is an error or an unaligned compressed instruction
-                                       output_err | (output_data[17:16] != 2'b11)));
+                                       output_err | upper_half_compressed));
 
   // Update the address on branches and every time an instruction is driven
   assign output_addr_en = branch_i | (ready_i & valid_o);
@@ -1195,8 +1252,16 @@ module ibex_icache import ibex_pkg::*; #(
     end
   end
 
+`ifdef DII_SIM
+  // Only present an instruction while an unconsumed DII packet is on offer.
+  assign valid_o     = output_valid & dii_avail;
+  assign rdata_o     = dii_insn;
+  logic unused_dii_output_data;
+  assign unused_dii_output_data = ^{output_data_hi, output_data_lo, skid_data_q};
+`else
   assign valid_o     = output_valid;
   assign rdata_o     = {output_data_hi, (skid_valid_q ? skid_data_q : output_data_lo)};
+`endif
   assign addr_o      = {output_addr_q, 1'b0};
   assign err_o       = (skid_valid_q & skid_err_q) | (~skid_complete_instr & output_err);
   // Error caused by the second half of a misaligned uncompressed instruction
