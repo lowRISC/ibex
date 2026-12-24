@@ -57,6 +57,9 @@ class ibex_mem_intf_monitor extends uvm_monitor;
     ibex_mem_intf_seq_item mailbox_result;
     // Clear the mailbox of any content
     while (collect_response_queue.try_get(mailbox_result));
+    // Responses in flight at the reset never come (rvalid is gated by reset), so clear the count.
+    outstanding_accesses = 0;
+    outstanding_accesses_port.write(outstanding_accesses);
     wait (vif.monitor_cb.reset === 1'b0);
   endtask
 
