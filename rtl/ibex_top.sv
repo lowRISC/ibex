@@ -729,11 +729,12 @@ module ibex_top import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
 
   end else begin : gen_noscramble
 
-    logic unused_scramble_inputs = scramble_key_valid_i & (|scramble_key_i) & (|RndCnstIbexKey) &
-                                   (|scramble_nonce_i) & (|RndCnstIbexNonce) & scramble_req_q &
-                                   ic_scr_key_req & scramble_key_valid_d & scramble_req_d &
-                                   (|scramble_key_q) & (|scramble_nonce_q) & scramble_key_valid_q &
-                                   scramble_key_valid_d;
+    logic unused_scramble_inputs;
+    assign unused_scramble_inputs = scramble_key_valid_i & (|scramble_key_i) & (|RndCnstIbexKey) &
+                                    (|scramble_nonce_i) & (|RndCnstIbexNonce) & scramble_req_q &
+                                    ic_scr_key_req & scramble_key_valid_d & scramble_req_d &
+                                    (|scramble_key_q) & (|scramble_nonce_q) & scramble_key_valid_q &
+                                    scramble_key_valid_d;
 
     assign scramble_req_d       = 1'b0;
     assign scramble_req_q       = 1'b0;
