@@ -36,10 +36,8 @@ module core_ibex_tb_top;
 
   core_ibex_ifetch_pmp_if ifetch_pmp_if(.clk(clk));
 
-  // VCS does not support overriding enum and string parameters via command line. Instead, a
-  // `define is used that can be set from the command line. If no value has been specified, this
-  // gives a default. Other simulators don't take the detour via `define and can override the
-  // corresponding parameters directly.
+  // VCS takes enum parameters through defines. Xcelium also uses
+  // defines for numeric parameters so UNR can reuse the same defaults.
   `ifndef IBEX_CFG_BaseIsa
     `define IBEX_CFG_BaseIsa ibex_pkg::BaseIsaRV32I
   `endif
@@ -52,32 +50,97 @@ module core_ibex_tb_top;
     `define IBEX_CFG_RV32B ibex_pkg::RV32BNone
   `endif
 
+  `ifndef IBEX_CFG_RV32ZC
+    `define IBEX_CFG_RV32ZC ibex_pkg::RV32ZcaZcbZcmp
+  `endif
+
   `ifndef IBEX_CFG_RegFile
     `define IBEX_CFG_RegFile ibex_pkg::RegFileFF
   `endif
 
+  `ifndef IBEX_CFG_PMPEnable
+    `define IBEX_CFG_PMPEnable 1'b0
+  `endif
+
+  `ifndef IBEX_CFG_PMPGranularity
+    `define IBEX_CFG_PMPGranularity 0
+  `endif
+
+  `ifndef IBEX_CFG_PMPNumRegions
+    `define IBEX_CFG_PMPNumRegions 4
+  `endif
+
+  `ifndef IBEX_CFG_MHPMCounterNum
+    `define IBEX_CFG_MHPMCounterNum 0
+  `endif
+
+  `ifndef IBEX_CFG_MHPMCounterWidth
+    `define IBEX_CFG_MHPMCounterWidth 40
+  `endif
+
+  `ifndef IBEX_CFG_RV32E
+    `define IBEX_CFG_RV32E 1'b0
+  `endif
+
+  `ifndef IBEX_CFG_BranchTargetALU
+    `define IBEX_CFG_BranchTargetALU 1'b0
+  `endif
+
+  `ifndef IBEX_CFG_WritebackStage
+    `define IBEX_CFG_WritebackStage 1'b0
+  `endif
+
+  `ifndef IBEX_CFG_ICache
+    `define IBEX_CFG_ICache 1'b0
+  `endif
+
+  `ifndef IBEX_CFG_ICacheECC
+    `define IBEX_CFG_ICacheECC 1'b0
+  `endif
+
+  `ifndef IBEX_CFG_BranchPredictor
+    `define IBEX_CFG_BranchPredictor 1'b0
+  `endif
+
+  `ifndef IBEX_CFG_SecureIbex
+    `define IBEX_CFG_SecureIbex 1'b0
+  `endif
+
+  `ifndef IBEX_CFG_ICacheScramble
+    `define IBEX_CFG_ICacheScramble 1'b0
+  `endif
+
+  `ifndef IBEX_CFG_DbgTriggerEn
+    `define IBEX_CFG_DbgTriggerEn 1'b0
+  `endif
+
+  `ifndef IBEX_CFG_DbgHwBreakNum
+    `define IBEX_CFG_DbgHwBreakNum 1
+  `endif
+
   // Ibex Parameters
   parameter ibex_pkg::base_isa_e BaseIsa  = `IBEX_CFG_BaseIsa;
-  parameter bit          PMPEnable        = 1'b0;
-  parameter int unsigned PMPGranularity   = 0;
-  parameter int unsigned PMPNumRegions    = 4;
-  parameter int unsigned MHPMCounterNum   = 0;
-  parameter int unsigned MHPMCounterWidth = 40;
-  parameter bit RV32E                     = 1'b0;
+  parameter bit          PMPEnable        = `IBEX_CFG_PMPEnable;
+  parameter int unsigned PMPGranularity   = `IBEX_CFG_PMPGranularity;
+  parameter int unsigned PMPNumRegions    = `IBEX_CFG_PMPNumRegions;
+  parameter int unsigned MHPMCounterNum   = `IBEX_CFG_MHPMCounterNum;
+  parameter int unsigned MHPMCounterWidth = `IBEX_CFG_MHPMCounterWidth;
+  parameter bit RV32E                     = `IBEX_CFG_RV32E;
   parameter ibex_pkg::rv32m_e RV32M       = `IBEX_CFG_RV32M;
   parameter ibex_pkg::rv32b_e RV32B       = `IBEX_CFG_RV32B;
+  parameter ibex_pkg::rv32zc_e RV32ZC     = `IBEX_CFG_RV32ZC;
   parameter ibex_pkg::regfile_e RegFile   = `IBEX_CFG_RegFile;
-  parameter bit BranchTargetALU           = 1'b0;
-  parameter bit WritebackStage            = 1'b0;
-  parameter bit ICache                    = 1'b0;
-  parameter bit ICacheECC                 = 1'b0;
+  parameter bit BranchTargetALU           = `IBEX_CFG_BranchTargetALU;
+  parameter bit WritebackStage            = `IBEX_CFG_WritebackStage;
+  parameter bit ICache                    = `IBEX_CFG_ICache;
+  parameter bit ICacheECC                 = `IBEX_CFG_ICacheECC;
   parameter bit ICacheTweakInfection      = 1'b0;
-  parameter bit BranchPredictor           = 1'b0;
-  parameter bit SecureIbex                = 1'b0;
+  parameter bit BranchPredictor           = `IBEX_CFG_BranchPredictor;
+  parameter bit SecureIbex                = `IBEX_CFG_SecureIbex;
   parameter int unsigned LockstepOffset   = 1;
-  parameter bit ICacheScramble            = 1'b0;
-  parameter bit DbgTriggerEn              = 1'b0;
-  parameter int unsigned DbgHwBreakNum    = 1;
+  parameter bit ICacheScramble            = `IBEX_CFG_ICacheScramble;
+  parameter bit DbgTriggerEn              = `IBEX_CFG_DbgTriggerEn;
+  parameter int unsigned DbgHwBreakNum    = `IBEX_CFG_DbgHwBreakNum;
   parameter int unsigned DmBaseAddr       = 32'h`DM_ADDR;
   parameter int unsigned DmAddrMask       = 32'h`DM_ADDR_MASK;
   parameter int unsigned DmHaltAddr       = 32'h`DEBUG_MODE_HALT_ADDR;
@@ -121,6 +184,7 @@ module core_ibex_tb_top;
     .RV32E                (RV32E               ),
     .RV32M                (RV32M               ),
     .RV32B                (RV32B               ),
+    .RV32ZC               (RV32ZC              ),
     .RegFile              (RegFile             ),
     .BranchTargetALU      (BranchTargetALU     ),
     .WritebackStage       (WritebackStage      ),

@@ -162,12 +162,13 @@ class QueryOpts:
 
 class SimOpts:
     def __init__(self, cmd_name, description, param_set_fn, define_set_fn,
-                 hierarchy_sep):
+                 hierarchy_sep, params_as_defines=False):
         self.cmd_name = cmd_name
         self.description = description
         self.param_set_fn = param_set_fn
         self.define_set_fn = define_set_fn
         self.hierarchy_sep = hierarchy_sep
+        self.params_as_defines = params_as_defines
 
     def setup_args(self, arg_subparser):
         output_argparser = arg_subparser.add_parser(
@@ -197,9 +198,10 @@ class SimOpts:
         for fld, typ in Config.known_fields:
             val = config.params[fld]
 
-            if typ is str:
+            if typ is str or self.params_as_defines:
                 parameter_define = args.string_define_prefix + fld
-                define_opts = self.define_set_fn(parameter_define, val)
+                value = val if typ is str else str(int(val))
+                define_opts = self.define_set_fn(parameter_define, value)
                 sim_opts += [shlex.quote(arg) for arg in define_opts]
             else:
                 assert typ in [bool, int]
@@ -279,6 +281,10 @@ def main():
         SimOpts('xlm_opts', 'Xcelium compile',
                 lambda p, v: ['-defparam', p + '=' + v],
                 lambda d, v: ['-define', d + '=' + v], '.'),
+        SimOpts('xlm_define_opts', 'Xcelium compile using only defines',
+                lambda p, v: [],
+                lambda d, v: ['-define', d + '=' + v], '.',
+                params_as_defines=True),
         SimOpts('dsim_opts', 'DSim compile',
                 lambda p, v: ['-defparam', p + '=' + v],
                 lambda d, v: ['+define+' + d + '=' + v], '.'),
