@@ -15,6 +15,9 @@ set -e
 [ -n "$VERIBLE_VERSION" ] || (echo "VERIBLE_VERSION must be set."; exit 1)
 [ -n "$RISCV_TOOLCHAIN_TAR_VERSION" ] || (echo "RISCV_TOOLCHAIN_TAR_VERSION must be set."; exit 1)
 [ -n "$RISCV_TOOLCHAIN_TAR_VARIANT" ] || (echo "RISCV_TOOLCHAIN_TAR_VARIANT must be set."; exit 1)
+[ -n "$RISCV_TOOLCHAIN_TAR_SHA256" ] || (echo "RISCV_TOOLCHAIN_TAR_SHA256 must be set."; exit 1)
+[ -n "$RISCV_GCC_TOOLCHAIN_TAR_VERSION" ] || (echo "RISCV_GCC_TOOLCHAIN_TAR_VERSION must be set."; exit 1)
+[ -n "$RISCV_GCC_TOOLCHAIN_TAR_VARIANT" ] || (echo "RISCV_GCC_TOOLCHAIN_TAR_VARIANT must be set."; exit 1)
 
 SUDO_CMD=""
 if [ "$(id -u)" -ne 0 ]; then
@@ -23,6 +26,7 @@ fi
 
 if [ -z "$GITHUB_ACTIONS" ]; then
   GITHUB_PATH=/dev/null
+  GITHUB_ENV=/dev/null
 fi
 
 # Use non-default mirror for Ubuntu packages, because the default mirror currently have problems.
@@ -102,6 +106,18 @@ esac
 TOOLCHAIN_URL="https://github.com/lowRISC/lowrisc-toolchains/releases/download/$RISCV_TOOLCHAIN_TAR_VERSION/$RISCV_TOOLCHAIN_TAR_VARIANT-$RISCV_TOOLCHAIN_TAR_VERSION.tar.xz"
 mkdir -p build/toolchain
 curl -Ls -o build/toolchain/rv32-toolchain.tar.xz "$TOOLCHAIN_URL"
+echo "$RISCV_TOOLCHAIN_TAR_SHA256  build/toolchain/rv32-toolchain.tar.xz" | sha256sum -c -
 $SUDO_CMD mkdir -p /tools/riscv && $SUDO_CMD chmod 777 /tools/riscv
 $SUDO_CMD tar -C /tools/riscv -xf build/toolchain/rv32-toolchain.tar.xz --strip-components=1
 echo "/tools/riscv/bin" >> $GITHUB_PATH
+echo "RISCV_TOOLCHAIN=/tools/riscv" >> $GITHUB_ENV
+echo "RISCV_GCC=/tools/riscv/bin/riscv32-unknown-elf-clang" >> $GITHUB_ENV
+echo "RISCV_OBJCOPY=/tools/riscv/bin/riscv32-unknown-elf-objcopy" >> $GITHUB_ENV
+
+# Install the last GCC-based toolchain, which only builds CoreMark (see
+# examples/sw/benchmarks/README.md). It stays out of the PATH, so the LLVM
+# toolchain's binutils are used everywhere else.
+GCC_TOOLCHAIN_URL="https://github.com/lowRISC/lowrisc-toolchains/releases/download/$RISCV_GCC_TOOLCHAIN_TAR_VERSION/$RISCV_GCC_TOOLCHAIN_TAR_VARIANT-$RISCV_GCC_TOOLCHAIN_TAR_VERSION.tar.xz"
+curl -Ls -o build/toolchain/rv32-gcc-toolchain.tar.xz "$GCC_TOOLCHAIN_URL"
+$SUDO_CMD mkdir -p /tools/riscv-gcc && $SUDO_CMD chmod 777 /tools/riscv-gcc
+$SUDO_CMD tar -C /tools/riscv-gcc -xf build/toolchain/rv32-gcc-toolchain.tar.xz --strip-components=1

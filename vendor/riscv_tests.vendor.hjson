@@ -13,4 +13,5 @@
     "env/",
     "debug/programs/encoding.h"
   ]
+  patch_dir: "patches/riscv_tests"
 }

@@ -192,7 +192,6 @@ RVTEST_CODE_BEGIN
   # Every trap must be an illegal-instruction exception carrying the fetched
   # 16-bit encoding in mtval. Skip the halfword and resume.
   .balign 4
-  .global mtvec_handler
 mtvec_handler:
   csrr t5, mcause
   li   t6, CAUSE_ILLEGAL_INSTRUCTION

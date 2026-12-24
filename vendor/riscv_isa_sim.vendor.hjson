@@ -14,4 +14,5 @@
     {from: "arch_test_target", to: "arch_test_target"}
     {from: "LICENSE",          to: "LICENSE"}
   ]
+  patch_dir: "patches/riscv_isa_sim"
 }
