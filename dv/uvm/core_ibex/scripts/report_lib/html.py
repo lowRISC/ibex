@@ -2,7 +2,7 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 
-from typing import List, TextIO, Dict
+from typing import List, TextIO, Dict, Optional
 from test_run_result import TestRunResult
 from metadata import RegressionMetadata
 
@@ -12,16 +12,20 @@ from datetime import datetime, timezone
 from functools import reduce
 from .util import gen_test_run_result_text, css_red_green_gradient
 
-def pct_str(pct_val: float) -> str:
+def pct_str(pct_val: Optional[float]) -> str:
+    if pct_val is None:
+        return 'n/a'
     return f'{pct_val * 100:.1f}%'
 
-def pct_style(pct_val: float) -> str:
+def pct_style(pct_val: Optional[float]) -> str:
+    if pct_val is None:
+        return ''
     return f'background-color: {css_red_green_gradient(pct_val)};'
 
 def output_results_html(md: RegressionMetadata,
                         all_tests: List[TestRunResult],
                         test_summary_dict: Dict[str, Dict[str, int]],
-                        cov_summary_dict: Dict[str, float],
+                        cov_summary_dict: Optional[Dict[str, Optional[float]]],
                         dest: TextIO) -> None:
     '''Write HTML report for given test and coverage results to dest.'''
     total_tests_acc = 0
