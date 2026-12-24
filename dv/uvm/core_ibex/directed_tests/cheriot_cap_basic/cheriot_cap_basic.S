@@ -31,6 +31,16 @@ _start:
   cgettag x6, x5
   bne x6, x7, fail
 
+  # AUICGP uses c3 as its implicit base. Its immediate is scaled by 2048.
+  cincaddrimm x3, x5, 0
+  .insn u 0x7b, x9, 1
+  cgetaddr x6, x9
+  li x12, 2048
+  add x12, x8, x12
+  bne x6, x12, fail
+  cgettag x6, x9
+  bne x6, x7, fail
+
   # Bounds of 16 bytes are exact: base is the buffer, length 16, still tagged
   csetboundsimm x5, x5, 16
   cgetbase x6, x5
@@ -50,7 +60,9 @@ _start:
   bne x6, x12, fail
   not x13, x10
   sw x13, 0(x11)
-  lw x6, 0(x5)
+  # Consume the loaded word immediately with a capability instruction.
+  lw x9, 0(x5)
+  cgetaddr x6, x9
   bne x6, x10, fail
   lw x6, 0(x11)
   bne x6, x13, fail

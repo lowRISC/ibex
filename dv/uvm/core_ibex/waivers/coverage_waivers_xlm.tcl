@@ -19,9 +19,9 @@ exclude -type "ibex_top" -toggle "rvfi*"
 # toggle
 exclude -type "ibex_top" -toggle "hart_id_i"
 exclude -type "ibex_top" -toggle "boot_addr_i"
-# ram_cfg_i is a passthrough set of signals to provide memory instance specific
-# data and have no functional impact on the design
-exclude -type "ibex_top" -toggle "ram_cfg_i.*"
+# The testbench ties both per-way RAM requests to RAM_1P_CFG_REQ_DEFAULT.
+exclude -type "ibex_top" -toggle "ram_cfg_icache_tag_i*"
+exclude -type "ibex_top" -toggle "ram_cfg_icache_data_i*"
 
 set waiver_dir [file dirname [file normalize [info script]]]
 
