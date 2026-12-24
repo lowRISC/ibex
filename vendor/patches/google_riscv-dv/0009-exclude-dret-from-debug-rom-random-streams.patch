@@ -1,0 +1,64 @@
+--- a/src/riscv_directed_instr_lib.sv
++++ b/src/riscv_directed_instr_lib.sv
+@@ -114,2 +114,3 @@ class riscv_jump_instr extends riscv_directed_instr_stream;
+   bit                  use_jalr;
++  bit                  is_debug_program;
+ 
+@@ -160,3 +161,3 @@ class riscv_jump_instr extends riscv_directed_instr_stream;
+     initialize_instr_list(mixed_instr_cnt);
+-    gen_instr(1'b1);
++    gen_instr(1'b1, .is_debug_program(is_debug_program));
+     if (jump.instr_name inside {JALR, C_JALR}) begin
+@@ -305,6 +306,7 @@ class riscv_push_stack_instr extends riscv_rand_instr_stream;
+ 
+-  virtual function void gen_push_stack_instr(int stack_len, bit allow_branch = 1);
++  virtual function void gen_push_stack_instr(int stack_len, bit allow_branch = 1,
++                                             bit is_debug_program = 1'b0);
+     this.stack_len = stack_len;
+     init();
+-    gen_instr(1'b1);
++    gen_instr(1'b1, .is_debug_program(is_debug_program));
+     push_stack_instr = new[num_of_reg_to_save+1];
+@@ -382,3 +384,4 @@ class riscv_pop_stack_instr extends riscv_rand_instr_stream;
+ 
+-  virtual function void gen_pop_stack_instr(int stack_len, riscv_reg_t saved_regs[]);
++  virtual function void gen_pop_stack_instr(int stack_len, riscv_reg_t saved_regs[],
++                                            bit is_debug_program = 1'b0);
+     this.stack_len = stack_len;
+@@ -386,3 +389,3 @@ class riscv_pop_stack_instr extends riscv_rand_instr_stream;
+     init();
+-    gen_instr(1'b1);
++    gen_instr(1'b1, .is_debug_program(is_debug_program));
+     pop_stack_instr = new[num_of_reg_to_save+1];
+--- a/src/riscv_instr_sequence.sv
++++ b/src/riscv_instr_sequence.sv
+@@ -102,3 +102,4 @@ class riscv_instr_sequence extends uvm_sequence;
+     instr_stack_enter.push_start_label = {label_name, "_stack_p"};
+-    instr_stack_enter.gen_push_stack_instr(program_stack_len, .allow_branch(allow_branch));
++    instr_stack_enter.gen_push_stack_instr(program_stack_len, .allow_branch(allow_branch),
++                                           .is_debug_program(is_debug_program));
+     instr_stream.instr_list = {instr_stack_enter.instr_list, instr_stream.instr_list};
+@@ -111,3 +112,4 @@ class riscv_instr_sequence extends uvm_sequence;
+     instr_stack_exit.gen_pop_stack_instr(
+-                     program_stack_len, instr_stack_enter.saved_regs);
++                     program_stack_len, instr_stack_enter.saved_regs,
++                     .is_debug_program(is_debug_program));
+     instr_stream.instr_list = {instr_stream.instr_list, instr_stack_exit.instr_list};
+@@ -245,2 +247,3 @@ class riscv_instr_sequence extends uvm_sequence;
+     jump_instr.use_jalr = is_main_program;
++    jump_instr.is_debug_program = is_debug_program;
+     `DV_CHECK_RANDOMIZE_FATAL(jump_instr)
+--- a/src/riscv_instr_stream.sv
++++ b/src/riscv_instr_stream.sv
+@@ -239,5 +239,9 @@ class riscv_rand_instr_stream extends riscv_instr_stream;
+     end
+-    // Post-process the allowed_instr and exclude_instr lists to handle
+-    // adding ebreak instructions to the debug rom.
++    // Adjust instruction selection for streams generated inside the debug ROM.
+     if (is_in_debug) begin
++      // With +no_dret=0, a random DRET would leave the debug ROM without restoring the GPRs
++      // pushed on entry.
++      if (!cfg.no_dret) begin
++        exclude_instr = {exclude_instr, DRET};
++      end
+       if (cfg.no_ebreak && cfg.enable_ebreak_in_debug_rom) begin

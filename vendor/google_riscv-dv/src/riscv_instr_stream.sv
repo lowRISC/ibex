@@ -237,9 +237,13 @@ class riscv_rand_instr_stream extends riscv_instr_stream;
         ((avail_regs.size() > 0) && !(SP inside {avail_regs}))) begin
       exclude_instr = {C_ADDI4SPN, C_ADDI16SP, C_LWSP, C_LDSP};
     end
-    // Post-process the allowed_instr and exclude_instr lists to handle
-    // adding ebreak instructions to the debug rom.
+    // Adjust instruction selection for streams generated inside the debug ROM.
     if (is_in_debug) begin
+      // With +no_dret=0, a random DRET would leave the debug ROM without restoring the GPRs
+      // pushed on entry.
+      if (!cfg.no_dret) begin
+        exclude_instr = {exclude_instr, DRET};
+      end
       if (cfg.no_ebreak && cfg.enable_ebreak_in_debug_rom) begin
         allowed_instr = {allowed_instr, EBREAK, C_EBREAK};
       end else if (!cfg.no_ebreak && !cfg.enable_ebreak_in_debug_rom) begin
