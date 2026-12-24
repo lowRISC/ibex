@@ -185,6 +185,21 @@ def add_configs_and_handwritten_directed_tests():
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_cap_spurious_test
+  desc: >
+    Stores capabilities with CSC and loads them back with CLC while the data
+    side sends spurious responses. Each loaded capability must have the
+    stored address, base and length. The test checks itself: the cosim does
+    not model CHERIoT yet.
+  iterations: 1
+  test_srcs: cheriot_cap_spurious_test/cheriot_cap_spurious_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    SecureIbex: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +spurious_response_pct=100
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
