@@ -602,6 +602,21 @@ def add_configs_and_handwritten_directed_tests():
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_branch_bounds_test
+  desc: >
+    Taken BEQ, CJAL, C.BEQZ and C.J at the base of exact PCCs, with the top
+    0 and 2 modulo 4, to targets 4 and 2 bytes below the base, 2 bytes below
+    the top, at the top and above it. Only the target below the top may run;
+    every other target must fault at its own fetch with mtval 0x401 and
+    MEPCC untagged, as CHERIoT-Sail specifies.
+  iterations: 1
+  test_srcs: cheriot_branch_bounds_test/cheriot_branch_bounds_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
