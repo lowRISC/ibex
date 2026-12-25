@@ -271,6 +271,13 @@ class RegressionMetadata(scripts_lib.testdata_cls):
         riscvdv_matched_list: ibex_cmd._TestEntries = self.process_riscvdv_testlist()
         directed_matched_list: ibex_cmd._TestEntries = self.process_directed_testlist()
 
+        # Only DV ROM programs can start with the Earl Grey reset permissions.
+        dv_rom = self.ibex_config == "earlgrey-pmprst"
+        if dv_rom:
+            riscvdv_matched_list = []
+        directed_matched_list = [t for t in directed_matched_list
+                                 if (t["config"] == "earlgrey-pmprst") == dv_rom]
+
         if not (riscvdv_matched_list or directed_matched_list):
             raise RuntimeError("No matching tests found in testlists.")
 
