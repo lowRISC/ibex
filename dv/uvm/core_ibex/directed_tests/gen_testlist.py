@@ -555,6 +555,22 @@ def add_configs_and_handwritten_directed_tests():
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_debug_bypass_test
+  desc: >
+    Debug mode in CHERIoT mode: on the bench's single halt request DEPCC
+    must be the tagged PCC at dpc, and loads, stores and a CLC through
+    untagged, zero-length, store-less and sealed authorities complete
+    without an exception. After dret the same accesses fault with the CHERI
+    cause in mtval.
+  iterations: 1
+  test_srcs: cheriot_debug_bypass_test/cheriot_debug_bypass_test.S
+  config: riscv-tests
+  rtl_test: core_ibex_debug_halt_once_test
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1 +enable_debug_seq=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
