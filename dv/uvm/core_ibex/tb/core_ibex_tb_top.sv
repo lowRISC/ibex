@@ -111,6 +111,26 @@ module core_ibex_tb_top;
   // key and nonce are driven by push_pull Device interface
   assign {scramble_key, scramble_nonce} = scrambling_key_if.d_data;
 
+  logic core_debug_req;
+  // Keep ordinary tests connected directly to the memory and debug agents.
+`ifdef IBEX_DM_REAL
+  ibex_mem_intf dm_instr(.clk(clk));
+  ibex_mem_intf dm_data(.clk(clk));
+  ibex_dm_dmi_if dmi(.clk(clk));
+  ibex_dm_obi_mux #(.Base(DmBaseAddr), .Mask(DmAddrMask)) u_dm (
+    .clk, .rst_n, .dmi, .cheriot(cheriot_enable == ibex_pkg::IbexMuBiOn),
+    .instr(dm_instr), .data(dm_data), .imem(instr_mem_vif), .dmem(data_mem_vif),
+    .debug_req(core_debug_req)
+  );
+  initial uvm_config_db#(virtual ibex_dm_dmi_if)::set(null, "*", "dmi", dmi);
+  `define IBEX_TB_INSTR dm_instr
+  `define IBEX_TB_DATA dm_data
+`else
+  assign core_debug_req = dut_if.debug_req;
+  `define IBEX_TB_INSTR instr_mem_vif
+  `define IBEX_TB_DATA data_mem_vif
+`endif
+
   ibex_top_tracing #(
     .BaseIsa              (BaseIsa             ),
     .PMPEnable            (PMPEnable           ),
@@ -153,28 +173,30 @@ module core_ibex_tb_top;
     .boot_addr_i               (BootAddr                   ),
     .trvk_heap_base_addr_i     (32'b0                      ),
 
-    .instr_req_o               (instr_mem_vif.request      ),
-    .instr_gnt_i               (instr_mem_vif.grant        ),
-    .instr_rvalid_i            (instr_mem_vif.rvalid       ),
-    .instr_addr_o              (instr_mem_vif.addr         ),
-    .instr_rdata_i             (instr_mem_vif.rdata        ),
-    .instr_rdata_intg_i        (instr_mem_vif.rintg        ),
-    .instr_err_i               (instr_mem_vif.error        ),
+    .instr_req_o               (`IBEX_TB_INSTR.request     ),
+    .instr_gnt_i               (`IBEX_TB_INSTR.grant       ),
+    .instr_rvalid_i            (`IBEX_TB_INSTR.rvalid      ),
+    .instr_addr_o              (`IBEX_TB_INSTR.addr        ),
+    .instr_rdata_i             (`IBEX_TB_INSTR.rdata       ),
+    .instr_rdata_intg_i        (`IBEX_TB_INSTR.rintg       ),
+    .instr_err_i               (`IBEX_TB_INSTR.error       ),
 
-    .data_req_o                (data_mem_vif.request       ),
-    .data_gnt_i                (data_mem_vif.grant         ),
-    .data_rvalid_i             (data_mem_vif.rvalid        ),
-    .data_addr_o               (data_mem_vif.addr          ),
-    .data_we_o                 (data_mem_vif.we            ),
-    .data_be_o                 (data_mem_vif.be            ),
-    .data_rdata_i              (data_mem_vif.rdata         ),
-    .data_rdata_intg_i         (data_mem_vif.rintg         ),
+    .data_req_o                (`IBEX_TB_DATA.request      ),
+    .data_gnt_i                (`IBEX_TB_DATA.grant        ),
+    .data_rvalid_i             (`IBEX_TB_DATA.rvalid       ),
+    .data_addr_o               (`IBEX_TB_DATA.addr         ),
+    .data_we_o                 (`IBEX_TB_DATA.we           ),
+    .data_be_o                 (`IBEX_TB_DATA.be           ),
+    .data_rdata_i              (`IBEX_TB_DATA.rdata        ),
+    .data_rdata_intg_i         (`IBEX_TB_DATA.rintg        ),
     .data_tag_i                (ibex_pkg::IbexMuBiOff      ),
-    .data_wdata_o              (data_mem_vif.wdata         ),
-    .data_wdata_intg_o         (data_mem_vif.wintg         ),
+    .data_wdata_o              (`IBEX_TB_DATA.wdata        ),
+    .data_wdata_intg_o         (`IBEX_TB_DATA.wintg        ),
     .data_tag_o                (                           ),
-    .data_err_i                (data_mem_vif.error         ),
+    .data_err_i                (`IBEX_TB_DATA.error        ),
 
+`undef IBEX_TB_INSTR
+`undef IBEX_TB_DATA
     .trvk_revbm_req_o          (                           ),
     .trvk_revbm_gnt_i          (1'b0                       ),
     .trvk_revbm_rvalid_i       (1'b0                       ),
@@ -194,7 +216,7 @@ module core_ibex_tb_top;
     .scramble_nonce_i          (scramble_nonce             ),
     .scramble_req_o            (scrambling_key_if.req      ),
 
-    .debug_req_i               (dut_if.debug_req           ),
+    .debug_req_i               (core_debug_req             ),
     .crash_dump_o              (                           ),
     .double_fault_seen_o       (dut_if.double_fault_seen   ),
 

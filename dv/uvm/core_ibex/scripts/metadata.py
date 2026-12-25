@@ -271,6 +271,13 @@ class RegressionMetadata(scripts_lib.testdata_cls):
         riscvdv_matched_list: ibex_cmd._TestEntries = self.process_riscvdv_testlist()
         directed_matched_list: ibex_cmd._TestEntries = self.process_directed_testlist()
 
+        # A real debug module replaces the normal debug handlers and halt driver.
+        use_dm = os.environ.get("IBEX_DM") == "1"
+        if use_dm:
+            riscvdv_matched_list = []
+        directed_matched_list = [t for t in directed_matched_list
+                                 if (t['rtl_test'] == 'core_ibex_dm_test') == use_dm]
+
         if not (riscvdv_matched_list or directed_matched_list):
             raise RuntimeError("No matching tests found in testlists.")
 

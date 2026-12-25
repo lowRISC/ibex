@@ -108,6 +108,18 @@ def _main() -> int:
             {k: _get_iss_pkgconfig_flags(v, spike_iss_pc, md.simulator)
              for k, v in iss_pkgconfig_dict.items()}
 
+        # The real DM supplies a debug ROM in place of the program's debug vectors.
+        if os.environ.get("IBEX_DM") == "1":
+            if not os.environ.get("PULP_RISCV_DBG_DIR"):
+                raise RuntimeError("IBEX_DM=1 requires PULP_RISCV_DBG_DIR")
+            debug_opts = (" +define+DEBUG_MODE_HALT_ADDR=1A11_0800 "
+                          "+define+DEBUG_MODE_EXCEPTION_ADDR=1A11_0810 "
+                          f"+define+IBEX_DM_REAL -f {md.ibex_dv_root}/ibex_dv_dm.f ")
+        else:
+            # Keep the default vectors in sync with Spike.
+            debug_opts = (" +define+DEBUG_MODE_HALT_ADDR=8000_0000 "
+                          "+define+DEBUG_MODE_EXCEPTION_ADDR=8000_0008 ")
+
         # Populate the entire set of variables to substitute in the templated
         # compilation command, including the compiler flags for the ISS.
         subst_vars_dict = {
@@ -122,17 +134,7 @@ def _main() -> int:
                 r" +define+DM_ADDR=1A11_0000 " + \
                 r" +define+DM_ADDR_MASK=0000_0FFF" + \
                 r" +define+BOOT_ADDR=8000_0000 " + \
-                # Spike sets the following parameters via the preprocessor defines
-                # DEBUG_ROM_ENTRY and DEBUG_ROM_TVEC.
-                # As they cannot be moved without recompiling the ISS, treat them as
-                # hardcoded here too, for now. These addresses are placed right at
-                # BOOT_ADDR location, which is the location of the start of the
-                # default vector table. (The reset vector is BOOT_ADDR/256b + 0x80)
-                # The generated RISCV-DV assembly programs move the default vector
-                # table (via MTVEC), and place jump instructions at these two
-                # addresses to the generated debug test sections.
-                r" +define+DEBUG_MODE_HALT_ADDR=8000_0000 " + \
-                r" +define+DEBUG_MODE_EXCEPTION_ADDR=8000_0008 ",
+                debug_opts,
             'dir_shared_cov': (md.dir_shared_cov if md.cov else ''),
             'xlm_cov_cfg_file': f"{md.ot_xcelium_cov_scripts}/cover.ccf",
             'dut_cov_rtl_path': md.dut_cov_rtl_path
