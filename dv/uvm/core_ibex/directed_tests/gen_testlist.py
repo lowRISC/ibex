@@ -617,6 +617,20 @@ def add_configs_and_handwritten_directed_tests():
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_tag_clear_test
+  desc: >
+    Integer ALU, multiply and divide, CSR, CGetAddr/CGetLen and integer load
+    results clear the tag and metadata of the destination register, both
+    forwarded and from the register file. CMove keeps every field, and CSC
+    then CLC keep the address and metadata.
+  iterations: 1
+  test_srcs: cheriot_tag_clear_test/cheriot_tag_clear_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
