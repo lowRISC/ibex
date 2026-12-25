@@ -314,6 +314,20 @@
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_hwm_test
+  desc: >
+    Runs in CHERIoT mode from reset. The stack high-water-mark CSRs reset to
+    0 and drop bits [3:0] on every kind of write; each store kind inside the
+    window lowers mshwm to its 16-byte granule, and loads and stores outside
+    the window leave it unchanged.
+  iterations: 1
+  test_srcs: cheriot_hwm_test/cheriot_hwm_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
