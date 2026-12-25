@@ -586,6 +586,22 @@ def add_configs_and_handwritten_directed_tests():
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1 +enable_debug_seq=1
 
+- test: cheriot_fetch_bounds_test
+  desc: >
+    PCC bounds at instruction fetch, with expected values from CHERIoT-Sail:
+    sequential fetch reaching the top, 32-bit and 16-bit instructions at
+    top - 2 in both word alignments, a taken branch past the top, CJAL and
+    CJALR to targets at the top and below the base, and MRET to an MEPCC at
+    its top. Each fault must report mtval 0x401 at the instruction's address
+    with MEPCC untagged, and run nothing out of bounds.
+  iterations: 1
+  test_srcs: cheriot_fetch_bounds_test/cheriot_fetch_bounds_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
