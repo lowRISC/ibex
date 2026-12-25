@@ -348,6 +348,33 @@ def add_configs_and_handwritten_directed_tests():
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_scr_legalize_test
+  desc: >
+    Runs in CHERIoT mode from reset. Writes to MTCC and MEPCC clear the
+    address bits each needs aligned and keep the tag only for an aligned,
+    unsealed, executable value, as in CHERIoT-Sail; a sealed value keeps its
+    otype.
+  iterations: 1
+  test_srcs: cheriot_scr_legalize_test/cheriot_scr_legalize_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_legacy_csr_test
+  desc: >
+    Runs in CHERIoT mode from reset. Every Zicsr access to the legacy mtvec
+    and mepc CSRs is an illegal instruction with mtval 0, leaves rd
+    unwritten and leaves MTCC unchanged.
+  iterations: 1
+  test_srcs: cheriot_legacy_csr_test/cheriot_legacy_csr_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
