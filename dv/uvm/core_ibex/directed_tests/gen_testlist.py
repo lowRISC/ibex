@@ -571,6 +571,21 @@ def add_configs_and_handwritten_directed_tests():
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1 +enable_debug_seq=1
 
+- test: cheriot_debug_step_test
+  desc: >
+    Debug mode in CHERIoT mode: DScratchC0 and DScratchC1 keep capabilities,
+    ebreak with dcsr.ebreakm and a single step enter debug mode with the
+    right cause and DEPCC, dret to an untagged DEPCC faults on the first
+    fetch, and the debug SCRs are illegal outside debug mode.
+  iterations: 1
+  test_srcs: cheriot_debug_step_test/cheriot_debug_step_test.S
+  config: riscv-tests
+  rtl_test: core_ibex_debug_halt_once_test
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1 +enable_debug_seq=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
