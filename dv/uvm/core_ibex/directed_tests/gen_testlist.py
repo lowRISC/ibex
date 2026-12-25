@@ -510,6 +510,20 @@ def add_configs_and_handwritten_directed_tests():
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +irq_on_write=80200040 +irq_on_write_delay=1000 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_irq_cheri_test
+  desc: >
+    Timer, software and external interrupts raised with +irq_on_write during
+    bursts of CSC, CLC, capability arithmetic and misaligned accesses. The
+    handler checks cause, mtval and mstatus; every capability and value the
+    bursts make must be unchanged by the interrupts.
+  iterations: 1
+  test_srcs: cheriot_irq_cheri_test/cheriot_irq_cheri_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +irq_on_write=80200040 +irq_on_write_delay=300 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
