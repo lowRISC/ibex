@@ -611,6 +611,21 @@
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_addr_ends_test
+  desc: >
+    The ends of the address space under CHERIoT-Sail's rules: a CJAL at
+    0xfffffffc links to 0, a 32-bit instruction at 0xfffffffe runs under
+    the root PCC, CLC at 0xfffffff8 is in bounds against a top of 2^32 and
+    out of bounds against 0xfffffffc, and MRET to an untagged MEPCC at its
+    top faults on the tag rather than the bounds.
+  iterations: 1
+  test_srcs: cheriot_addr_ends_test/cheriot_addr_ends_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
