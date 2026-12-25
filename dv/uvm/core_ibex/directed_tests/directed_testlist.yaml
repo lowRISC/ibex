@@ -60,6 +60,14 @@
   test_srcs: empty/empty.S
   config: riscv-tests
 
+- test: boot_mtvec_test
+  desc: >
+    Check that mtvec starts at the boot address in vectored mode before
+    software writes the CSR.
+  iterations: 1
+  test_srcs: boot_mtvec_test/boot_mtvec_test.S
+  config: riscv-tests
+
 - test: mcounteren_test
   desc: >
     Tests the mcounteren CSR: reset value, hardwired-zero bit 1 (time),
