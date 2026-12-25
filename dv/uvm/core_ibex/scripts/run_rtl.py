@@ -6,6 +6,7 @@
 
 import argparse
 import os
+import re
 import sys
 import subprocess
 import pathlib3x as pathlib
@@ -55,7 +56,12 @@ def _main() -> int:
             f" +bin_dm={trr.binary_dm}\n"
 
     trr.rtl_log         = trr.dir_test / 'rtl_sim.log'
-    trr.rtl_trace       = trr.dir_test / 'trace_core_00000000.log'
+    # The tracer names its file after the hart ID (+hart_id=<1 to 8 hex digits>, default 0).
+    hart_id = re.search(r'\+hart_id=(\S*)', sim_opts)
+    if hart_id and not re.fullmatch(r'[0-9a-fA-F]{1,8}', hart_id.group(1)):
+        raise ValueError(f'+hart_id needs 1 to 8 hex digits, got {hart_id.group(1)!r}')
+    hart_id = int(hart_id.group(1), 16) if hart_id else 0
+    trr.rtl_trace       = trr.dir_test / f'trace_core_{hart_id:08x}.log'
     trr.iss_cosim_trace = trr.dir_test / f'{md.iss}_cosim_trace_core_00000000.log'
     subst_vars_dict = {
         'cwd': md.ibex_root,
