@@ -49,10 +49,13 @@
 .macro csetboundsexact cd, cs1, rs2; .insn r 0x5b, 0, 0x09, \cd, \cs1, \rs2; .endm
 .macro csetboundsrndn cd, cs1, rs2; .insn r 0x5b, 0, 0x0a, \cd, \cs1, \rs2; .endm
 .macro cseal cd, cs1, cs2;      .insn r 0x5b, 0, 0x0b, \cd, \cs1, \cs2; .endm
+.macro cunseal cd, cs1, cs2;    .insn r 0x5b, 0, 0x0c, \cd, \cs1, \cs2; .endm
 .macro ctestsubset rd, cs1, cs2; .insn r 0x5b, 0, 0x20, \rd, \cs1, \cs2; .endm
 .macro csetequalexact rd, cs1, cs2; .insn r 0x5b, 0, 0x21, \rd, \cs1, \cs2; .endm
 .macro cincaddrimm cd, cs1, imm; .insn i 0x5b, 1, \cd, \cs1, \imm;       .endm
 .macro csetboundsimm cd, cs1, imm; .insn i 0x5b, 2, \cd, \cs1, \imm;     .endm
+// AUICGP: cd = c3 with its address plus imm20 << 11
+.macro auicgp cd, imm20;        .insn u 0x7b, \cd, \imm20;              .endm
 
 // Ends the test with TEST_PASS or TEST_FAIL. Stores need a capability in CHERIoT mode, so the
 // signature is written through one derived from mtdc. Uses x1, x2, x3 and x15.

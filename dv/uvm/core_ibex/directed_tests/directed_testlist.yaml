@@ -271,6 +271,34 @@
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_seal_test
+  desc: >
+    Runs in CHERIoT mode from reset. CSeal at the edges of the permitted
+    otypes for executable and data sources and in each failing arm, and
+    CUnseal in each failing arm, with the authority's bounds, the global
+    permission of the result and a sentry, as in CHERIoT-Sail.
+  iterations: 1
+  test_srcs: cheriot_seal_test/cheriot_seal_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_sealed_immutable_test
+  desc: >
+    Runs in CHERIoT mode from reset. Every instruction that changes the
+    address or bounds clears the tag of a sealed source, AUICGP clears it
+    when c3 is sealed, and CAndPerm keeps it only when the mask clears no
+    permission other than GL.
+  iterations: 1
+  test_srcs: cheriot_sealed_immutable_test/cheriot_sealed_immutable_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
