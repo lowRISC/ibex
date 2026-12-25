@@ -440,6 +440,19 @@ def add_configs_and_handwritten_directed_tests():
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable_on_write=80200000 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_legacy_mode_test
+  desc: >
+    The CHERIoT build with cheriot_enable_i never raised: integer loads,
+    stores, auipc and jal work as on RV32, and every CHERIoT-only encoding
+    is an illegal instruction with the encoding in mtval.
+  iterations: 1
+  test_srcs: cheriot_legacy_mode_test/cheriot_legacy_mode_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
