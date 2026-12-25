@@ -44,8 +44,11 @@
 .macro csub rd, cs1, cs2;       .insn r 0x5b, 0, 0x14, \rd, \cs1, \cs2; .endm
 .macro csethigh cd, cs1, rs2;   .insn r 0x5b, 0, 0x16, \cd, \cs1, \rs2; .endm
 .macro csetaddr cd, cs1, rs2;   .insn r 0x5b, 0, 0x10, \cd, \cs1, \rs2;  .endm
+.macro cincaddr cd, cs1, rs2;   .insn r 0x5b, 0, 0x11, \cd, \cs1, \rs2;  .endm
 .macro csetbounds cd, cs1, rs2; .insn r 0x5b, 0, 0x08, \cd, \cs1, \rs2;  .endm
 .macro csetboundsexact cd, cs1, rs2; .insn r 0x5b, 0, 0x09, \cd, \cs1, \rs2; .endm
+.macro csetboundsrndn cd, cs1, rs2; .insn r 0x5b, 0, 0x0a, \cd, \cs1, \rs2; .endm
+.macro cseal cd, cs1, cs2;      .insn r 0x5b, 0, 0x0b, \cd, \cs1, \cs2; .endm
 .macro ctestsubset rd, cs1, cs2; .insn r 0x5b, 0, 0x20, \rd, \cs1, \cs2; .endm
 .macro csetequalexact rd, cs1, cs2; .insn r 0x5b, 0, 0x21, \rd, \cs1, \cs2; .endm
 .macro cincaddrimm cd, cs1, imm; .insn i 0x5b, 1, \cd, \cs1, \imm;       .endm

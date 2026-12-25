@@ -244,6 +244,33 @@
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_setbounds_test
+  desc: >
+    Runs in CHERIoT mode from reset. CSetBounds from cursors inside, at and
+    above the top, on small, large and sealed sources, CSetBoundsImm with an
+    unsigned immediate, and the exact and round-down variants, with
+    CHERIoT-Sail's tag, base and length.
+  iterations: 1
+  test_srcs: cheriot_setbounds_test/cheriot_setbounds_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_repr_window_test
+  desc: >
+    Runs in CHERIoT mode from reset. CSetAddr, CIncAddr and CIncAddrImm move
+    the cursor to every byte within 10 of both edges of the representable
+    window, for three exponents; the tag stays only inside the window.
+  iterations: 1
+  test_srcs: cheriot_repr_window_test/cheriot_repr_window_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
