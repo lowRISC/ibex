@@ -36,6 +36,7 @@
 .macro cgetaddr rd, cs1;        .insn r 0x5b, 0, 0x7f, \rd, \cs1, x15;   .endm
 
 .macro candperm cd, cs1, rs2;   .insn r 0x5b, 0, 0x0d, \cd, \cs1, \rs2;  .endm
+.macro csub rd, cs1, cs2;       .insn r 0x5b, 0, 0x14, \rd, \cs1, \cs2; .endm
 .macro csetaddr cd, cs1, rs2;   .insn r 0x5b, 0, 0x10, \cd, \cs1, \rs2;  .endm
 .macro csetequalexact rd, cs1, cs2; .insn r 0x5b, 0, 0x21, \rd, \cs1, \cs2; .endm
 .macro cincaddrimm cd, cs1, imm; .insn i 0x5b, 1, \cd, \cs1, \imm;       .endm
