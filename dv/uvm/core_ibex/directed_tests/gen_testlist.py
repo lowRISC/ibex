@@ -524,6 +524,21 @@ def add_configs_and_handwritten_directed_tests():
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +irq_on_write=80200040 +irq_on_write_delay=300 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_bus_err_test
+  desc: >
+    Bus errors in CHERIoT mode, placed on one word at a time with
+    +err_on_write: aligned and misaligned loads and stores with the error on
+    either half, both beats of CLC and CSC, an aligned fetch and a fetch whose
+    second half fails. Checks mcause, mtval and mepcc, and that a faulting
+    load or CLC leaves its destination unchanged.
+  iterations: 1
+  test_srcs: cheriot_bus_err_test/cheriot_bus_err_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +err_on_write=80200050 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI

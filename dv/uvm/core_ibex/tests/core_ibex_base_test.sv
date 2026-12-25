@@ -36,6 +36,8 @@ class core_ibex_base_test extends uvm_test;
   uvm_tlm_analysis_fifo #(ibex_mem_intf_seq_item) cheriot_enable_port;
   // Data-side transactions for the +irq_on_write watcher, connected only when used.
   uvm_tlm_analysis_fifo #(ibex_mem_intf_seq_item) irq_on_write_port;
+  // Data-side transactions for the +err_on_write watcher, connected only when used.
+  uvm_tlm_analysis_fifo #(ibex_mem_intf_seq_item) err_on_write_port;
   uvm_phase                                       cur_run_phase;
   bit                                             test_done = 1'b0;
   // Set once all helper objections are dropped at test end.
@@ -52,6 +54,7 @@ class core_ibex_base_test extends uvm_test;
     test_done_port = new("test_done_port_instance", this);
     cheriot_enable_port = new("cheriot_enable_port", this);
     irq_on_write_port   = new("irq_on_write_port", this);
+    err_on_write_port   = new("err_on_write_port", this);
     irq_collected_port  = new("irq_collected_port_test", this);
   endfunction
 
@@ -229,6 +232,10 @@ class core_ibex_base_test extends uvm_test;
       env.data_if_response_agent.monitor.item_collected_port.connect(
         this.irq_on_write_port.analysis_export);
     end
+    if (cfg.err_on_write != 0) begin
+      env.data_if_response_agent.monitor.item_collected_port.connect(
+        this.err_on_write_port.analysis_export);
+    end
     env.irq_agent.monitor.irq_port.connect(this.irq_collected_port.analysis_export);
     // Connect the data memory seq to the cosim agent
     // This allows the cosim memory to be updated to match when we generate random data in
@@ -273,6 +280,20 @@ class core_ibex_base_test extends uvm_test;
     end
   endtask
 
+  // Move the bus-error word to the one the program names in each write to cfg.err_on_write.
+  virtual task watch_err_on_write();
+    ibex_mem_intf_seq_item txn;
+    forever begin
+      err_on_write_port.get(txn);
+      if (txn.read_write != WRITE || txn.addr != cfg.err_on_write) continue;
+      imem_cfg.err_addr = txn.data[0] ? {txn.data[31:2], 2'b00} : '0;
+      dmem_cfg.err_addr = txn.data[0] ? '0 : {txn.data[31:2], 2'b00};
+      `uvm_info(`gfn, $sformatf("Bus errors now on %s word 0x%08h",
+                                txn.data[0] ? "instruction" : "data",
+                                {txn.data[31:2], 2'b00}), UVM_LOW)
+    end
+  endtask
+
   virtual task run_phase(uvm_phase phase);
     enable_irq_seq = cfg.enable_irq_single_seq || cfg.enable_irq_multiple_seq;
     phase.raise_objection(this);
@@ -288,6 +309,9 @@ class core_ibex_base_test extends uvm_test;
     end
     if (cfg.irq_on_write != 0) begin
       fork watch_irq_on_write(); join_none
+    end
+    if (cfg.err_on_write != 0) begin
+      fork watch_err_on_write(); join_none
     end
 
     fork
