@@ -276,6 +276,17 @@ def add_configs_and_handwritten_directed_tests():
     RV32ZC: ["ibex_pkg::RV32ZcaZcmp", "ibex_pkg::RV32ZcaZcbZcmp"]
   sim_opts: +disable_cosim=1 +enable_irq_single_seq=1
 
+- test: dcsr_ebreak_test
+  desc: >
+    An M-mode ebreak enters debug mode with only dcsr.ebreakm set and
+    takes a breakpoint exception with only dcsr.ebreaku set. Check the
+    cause and saved PC on both paths.
+  iterations: 1
+  test_srcs: dcsr_ebreak_test/dcsr_ebreak_test.S
+  config: riscv-tests
+  rtl_test: core_ibex_debug_halt_once_test
+  sim_opts: +enable_debug_seq=1
+
 - test: debug_zcmp_trap_test
   desc: >
     A single step over a cm.mva01s that U mode may not fetch, or over a
