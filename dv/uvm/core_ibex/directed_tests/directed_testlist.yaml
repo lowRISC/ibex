@@ -641,6 +641,20 @@
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_auipcc_test
+  desc: >
+    AUIPCC and AUICGP at the edges of the representable window under
+    CHERIoT-Sail's rules: the result keeps the tag only inside the window
+    of PCC or CGP, with the address always the requested one, and AUICGP
+    clears the tag for a sealed CGP.
+  iterations: 1
+  test_srcs: cheriot_auipcc_test/cheriot_auipcc_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
