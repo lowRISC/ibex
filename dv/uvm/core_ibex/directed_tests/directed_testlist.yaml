@@ -460,6 +460,22 @@
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable_on_write=80200000 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_enable_one_way_test
+  desc: >
+    Must fail. Switches to CHERIoT mode with +cheriot_enable_on_write, then
+    the bench lowers cheriot_enable_i again after a write to 0x80200010. The
+    pin is one-way, and CheriotEnableOneWaySwitch must be the only error.
+  iterations: 1
+  test_srcs: cheriot_enable_one_way_test/cheriot_enable_one_way_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable_on_write=80200000 +cheriot_disable_on_write=80200010 +disable_cosim=1 +disable_spurious_dside_responses=1
+  expected_failure:
+    message: CheriotEnableOneWaySwitch
+    reason: the pin drops after the switch, which the one-way assertion must catch
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI

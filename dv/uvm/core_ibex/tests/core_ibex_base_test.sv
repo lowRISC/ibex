@@ -230,7 +230,8 @@ class core_ibex_base_test extends uvm_test;
   endfunction
 
   // Raise cheriot_enable_i once, cfg.cheriot_enable_delay cycles after the program writes to
-  // cfg.cheriot_enable_on_write, so that the store has left writeback first. Nothing lowers it.
+  // cfg.cheriot_enable_on_write, so that the store has left writeback first. Only
+  // +cheriot_disable_on_write lowers it again, the same way.
   virtual task watch_cheriot_enable_trigger();
     ibex_mem_intf_seq_item txn;
     forever begin
@@ -241,6 +242,15 @@ class core_ibex_base_test extends uvm_test;
     dut_vif.dut_cb.cheriot_enable <= ibex_pkg::IbexMuBiOn;
     `uvm_info(`gfn, $sformatf("cheriot_enable_i raised %0d cycles after the write to 0x%08h",
                               cfg.cheriot_enable_delay, cfg.cheriot_enable_on_write), UVM_LOW)
+    if (cfg.cheriot_disable_on_write == 0) return;
+    forever begin
+      cheriot_enable_port.get(txn);
+      if (txn.read_write == WRITE && txn.addr == cfg.cheriot_disable_on_write) break;
+    end
+    clk_vif.wait_clks(cfg.cheriot_enable_delay);
+    dut_vif.dut_cb.cheriot_enable <= ibex_pkg::IbexMuBiOff;
+    `uvm_info(`gfn, $sformatf("cheriot_enable_i lowered %0d cycles after the write to 0x%08h",
+                              cfg.cheriot_enable_delay, cfg.cheriot_disable_on_write), UVM_LOW)
   endtask
 
   virtual task run_phase(uvm_phase phase);
