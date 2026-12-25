@@ -442,6 +442,27 @@
             -I../../../vendor/riscv-tests/isa/macros/scalar/
             -DSET_PMP_L=1 -DSET_PMP_L_PREV=0 -DPMP_NEXT_L1_R1_W1_X1
 
+- test: event_trap_test
+  desc: >
+    Check load and store errors, an NMI during exception handling, a
+    timer interrupt, debug entry, a fetch pause and a load integrity NMI.
+  iterations: 1
+  test_srcs: event_trap_test/event_trap_test.S
+  config: riscv-tests
+  rtl_test: core_ibex_event_test
+  rtl_params:
+    PMPEnable: 1
+    SecureIbex: 1
+
+- test: event_reset_test
+  desc: >
+    Reset on the first grant of a delayed write and check the restart.
+  iterations: 1
+  test_srcs: event_trap_test/event_reset_test.S
+  config: riscv-tests
+  rtl_test: core_ibex_event_test
+  sim_opts: +reset_on_grant
+
 - test: pmp_mseccfg_test_rlb1_l0_0_u1
   desc: >
     mseccfg test
