@@ -618,6 +618,18 @@ def add_configs_and_handwritten_directed_tests():
             -I../../../vendor/riscv-tests/isa/macros/scalar/
             -DSET_PMP_L=1 -DSET_PMP_L_PREV=0 -DPMP_NEXT_L1_R1_W1_X1 -DU_MODE
 
+- test: reserved_shift_test
+  desc: >
+    Check slli, srli, srai and rori with a legal shift amount and with
+    bit 5 also set. Ibex traps on the reserved RV32 encodings and leaves
+    the destination unchanged.
+  iterations: 1
+  test_srcs: reserved_shift_test/reserved_shift_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    RV32B: ["ibex_pkg::RV32BBalanced", "ibex_pkg::RV32BFull"]
+
 - test: access_pmp_overlap
   desc: >
     PMP access basic test
