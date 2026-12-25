@@ -388,6 +388,19 @@ def add_configs_and_handwritten_directed_tests():
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_minstret_test
+  desc: >
+    Runs in CHERIoT mode from reset. minstret and instret count exactly the
+    instructions retired: CHERI instructions once each, an instruction that
+    traps not at all, with and without the SR permission.
+  iterations: 1
+  test_srcs: cheriot_minstret_test/cheriot_minstret_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
