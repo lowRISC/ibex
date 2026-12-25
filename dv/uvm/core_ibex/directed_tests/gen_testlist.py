@@ -414,6 +414,19 @@ def add_configs_and_handwritten_directed_tests():
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_zcb_test
+  desc: >
+    Runs in CHERIoT mode from reset. The Zcb instructions give the values of
+    the instructions they stand for; Zcb loads and stores are authorised by
+    the capability in rs1', with tag, bounds and permission faults.
+  iterations: 1
+  test_srcs: cheriot_zcb_test/cheriot_zcb_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
