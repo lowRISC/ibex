@@ -466,6 +466,20 @@ def add_configs_and_handwritten_directed_tests():
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_pmp_gated_test
+  desc: >
+    Locks PMP entries with no permissions over address 0, a buffer and a
+    code block in RISC-V mode, where they fault. After the program writes to
+    0x80200000 the bench raises cheriot_enable_i; loads, stores and fetches
+    there must then work.
+  iterations: 1
+  test_srcs: cheriot_pmp_gated_test/cheriot_pmp_gated_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable_on_write=80200000 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
