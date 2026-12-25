@@ -211,6 +211,19 @@ def add_configs_and_handwritten_directed_tests():
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_cap_fields_test
+  desc: >
+    Runs in CHERIoT mode from reset. CGetHigh and CSetHigh move the metadata
+    of a capability through an integer register, and CAndPerm masks the
+    permissions of the memory root.
+  iterations: 1
+  test_srcs: cheriot_cap_fields_test/cheriot_cap_fields_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
