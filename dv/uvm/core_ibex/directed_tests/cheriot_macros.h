@@ -35,11 +35,18 @@
 .macro ccleartag cd, cs1;       .insn r 0x5b, 0, 0x7f, \cd, \cs1, x11;   .endm
 .macro cgetaddr rd, cs1;        .insn r 0x5b, 0, 0x7f, \rd, \cs1, x15;   .endm
 .macro cgethigh rd, cs1;        .insn r 0x5b, 0, 0x7f, \rd, \cs1, x23;   .endm
+.macro crrl rd, rs1;            .insn r 0x5b, 0, 0x7f, \rd, \rs1, x8;    .endm
+.macro cram rd, rs1;            .insn r 0x5b, 0, 0x7f, \rd, \rs1, x9;    .endm
+.macro cmove cd, cs1;           .insn r 0x5b, 0, 0x7f, \cd, \cs1, x10;   .endm
+.macro cgettop rd, cs1;         .insn r 0x5b, 0, 0x7f, \rd, \cs1, x24;   .endm
 
 .macro candperm cd, cs1, rs2;   .insn r 0x5b, 0, 0x0d, \cd, \cs1, \rs2;  .endm
 .macro csub rd, cs1, cs2;       .insn r 0x5b, 0, 0x14, \rd, \cs1, \cs2; .endm
 .macro csethigh cd, cs1, rs2;   .insn r 0x5b, 0, 0x16, \cd, \cs1, \rs2; .endm
 .macro csetaddr cd, cs1, rs2;   .insn r 0x5b, 0, 0x10, \cd, \cs1, \rs2;  .endm
+.macro csetbounds cd, cs1, rs2; .insn r 0x5b, 0, 0x08, \cd, \cs1, \rs2;  .endm
+.macro csetboundsexact cd, cs1, rs2; .insn r 0x5b, 0, 0x09, \cd, \cs1, \rs2; .endm
+.macro ctestsubset rd, cs1, cs2; .insn r 0x5b, 0, 0x20, \rd, \cs1, \cs2; .endm
 .macro csetequalexact rd, cs1, cs2; .insn r 0x5b, 0, 0x21, \rd, \cs1, \cs2; .endm
 .macro cincaddrimm cd, cs1, imm; .insn i 0x5b, 1, \cd, \cs1, \imm;       .endm
 .macro csetboundsimm cd, cs1, imm; .insn i 0x5b, 2, \cd, \cs1, \imm;     .endm

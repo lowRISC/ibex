@@ -238,6 +238,32 @@ def add_configs_and_handwritten_directed_tests():
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_crrl_cram_test
+  desc: >
+    Runs in CHERIoT mode from reset. CRRL and CRAM at the exponent edges, as
+    in CHERIoT-Sail, and CSetBoundsExact with the aligned base and rounded
+    length they give, which keeps the tag where the unaligned base does not.
+  iterations: 1
+  test_srcs: cheriot_crrl_cram_test/cheriot_crrl_cram_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_cap_compare_test
+  desc: >
+    Runs in CHERIoT mode from reset. CGetTop returns the saturated top,
+    CSetEqualExact detects a difference in each field, and CTestSubset
+    compares tags, bounds and permissions with CHERIoT-Sail's operand order.
+  iterations: 1
+  test_srcs: cheriot_cap_compare_test/cheriot_cap_compare_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
