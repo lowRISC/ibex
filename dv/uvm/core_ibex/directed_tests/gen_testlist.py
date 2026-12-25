@@ -539,6 +539,22 @@ def add_configs_and_handwritten_directed_tests():
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +err_on_write=80200050 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_zero_len_test
+  desc: >
+    Zero-length and zero-permission capabilities, with expected values from
+    CHERIoT-Sail: field reads, bounds and address operations that keep or
+    clear the tag, loads, stores, CLC and CSC through them with the CHERI
+    cause and its priority, CJALR to a zero-length and to a permission-less
+    target, and CSeal and CUnseal with zero-length and permission-less
+    authorities.
+  iterations: 1
+  test_srcs: cheriot_zero_len_test/cheriot_zero_len_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
