@@ -293,6 +293,19 @@ def add_configs_and_handwritten_directed_tests():
     RV32ZC: ["ibex_pkg::RV32ZcaZcmp", "ibex_pkg::RV32ZcaZcbZcmp"]
   sim_opts: +disable_cosim=1 +enable_debug_seq=1
 
+- test: zbk_test
+  desc: >
+    Runs the Zbkb and Zbkx instructions (zip, unzip, brev8, pack, xperm4,
+    xperm8) against values from the ratified specification, and checks that
+    reserved immediates of the shfli, unshfli, grevi and gorci forms raise
+    an illegal-instruction exception.
+  iterations: 1
+  test_srcs: zbk_test/zbk_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    RV32B: "ibex_pkg::RV32BFull"
+
 - test: intg_err_nmi_test
   desc: >
     Loads seeing a data integrity error suppress their register write and
