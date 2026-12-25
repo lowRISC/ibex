@@ -25,6 +25,9 @@ class core_ibex_env_cfg extends uvm_object;
   // mip layout (3 software, 7 timer, 11 external, 30:16 fast) irq_on_write_delay cycles later.
   bit[31:0]                     irq_on_write;
   int unsigned                  irq_on_write_delay = 50;
+  // +err_on_write=<hex addr>: after a write of v to <addr>, every access to the word at v[31:2]
+  // gets a bus error, on the instruction side if v[0] is set, else on the data side. 0 clears it.
+  bit[31:0]                     err_on_write;
   bit                           disable_cosim;
   bit[31:0]                     max_interval;
   bit                           require_signature_addr;
@@ -83,6 +86,7 @@ class core_ibex_env_cfg extends uvm_object;
     void'($value$plusargs("cheriot_disable_on_write=%h", cheriot_disable_on_write));
     void'($value$plusargs("irq_on_write=%h", irq_on_write));
     void'($value$plusargs("irq_on_write_delay=%0d", irq_on_write_delay));
+    void'($value$plusargs("err_on_write=%h", err_on_write));
     void'($value$plusargs("enable_debug_seq=%0d", enable_debug_seq));
     void'($value$plusargs("disable_fetch_enable_seq=%0d", disable_fetch_enable_seq));
     void'($value$plusargs("disable_cosim=%0d", disable_cosim));
