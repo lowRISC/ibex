@@ -183,6 +183,19 @@
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
             +enable_irq_nmi_seq=1
 
+- test: cheriot_fault_minstret_test
+  desc: >
+    Check that an untagged jump, a special register read without
+    permission and an illegal special register read trap at the
+    expected PC without incrementing minstret.
+  iterations: 1
+  test_srcs: cheriot_fault_minstret_test/cheriot_fault_minstret_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_untagged_mntcc_test
   desc: >
     cheriot_nmi_test, followed by an NMI taken with an untagged mntcc: the
