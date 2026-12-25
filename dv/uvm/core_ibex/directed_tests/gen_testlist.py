@@ -496,6 +496,20 @@ def add_configs_and_handwritten_directed_tests():
     message: CheriotEnableOneWaySwitch
     reason: the pin drops after the switch, which the one-way assertion must catch
 
+- test: cheriot_irq_loop_test
+  desc: >
+    A branch or CJAL to itself at the base of a 2- or 4-byte PCC, ended only
+    by an interrupt raised with +irq_on_write; MEPCC keeps the loop's PCC.
+    Calls through interrupt-disabling and -enabling sentries hold or take a
+    pending interrupt, and each return restores mstatus.MIE.
+  iterations: 1
+  test_srcs: cheriot_irq_loop_test/cheriot_irq_loop_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +irq_on_write=80200040 +irq_on_write_delay=1000 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
