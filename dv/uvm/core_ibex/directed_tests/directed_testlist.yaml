@@ -165,6 +165,112 @@
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_reset_roots_test
+  desc: >
+    Runs in CHERIoT mode from reset. Checks every field of the root
+    capabilities in mtcc, mtdc, mscratchc and pcc: tag, object type, base,
+    length, permissions and, for mtdc and mscratchc, address.
+  iterations: 1
+  test_srcs: cheriot_reset_roots_test/cheriot_reset_roots_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_csub_test
+  desc: >
+    Runs in CHERIoT mode from reset. CSub returns the difference of the
+    addresses of its operands as an untagged integer, for tagged, untagged,
+    bounded and out-of-bounds operands, with wrap-around and register aliasing.
+  iterations: 1
+  test_srcs: cheriot_csub_test/cheriot_csub_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_cap_fields_test
+  desc: >
+    Runs in CHERIoT mode from reset. CGetHigh and CSetHigh move the metadata
+    of a capability through an integer register, and CAndPerm masks the
+    permissions of the memory root.
+  iterations: 1
+  test_srcs: cheriot_cap_fields_test/cheriot_cap_fields_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_illegal_get_test
+  desc: >
+    Runs in CHERIoT mode from reset. Every rs2 value of the single-source
+    CHERIoT instructions that CHERIoT does not define, CGetOffset among them,
+    raises an illegal-instruction exception with mtval 0 and leaves rd
+    unwritten.
+  iterations: 1
+  test_srcs: cheriot_illegal_get_test/cheriot_illegal_get_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_crrl_cram_test
+  desc: >
+    Runs in CHERIoT mode from reset. CRRL and CRAM at the exponent edges, as
+    in CHERIoT-Sail, and CSetBoundsExact with the aligned base and rounded
+    length they give, which keeps the tag where the unaligned base does not.
+  iterations: 1
+  test_srcs: cheriot_crrl_cram_test/cheriot_crrl_cram_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_cap_compare_test
+  desc: >
+    Runs in CHERIoT mode from reset. CGetTop returns the saturated top,
+    CSetEqualExact detects a difference in each field, and CTestSubset
+    compares tags, bounds and permissions with CHERIoT-Sail's operand order.
+  iterations: 1
+  test_srcs: cheriot_cap_compare_test/cheriot_cap_compare_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_setbounds_test
+  desc: >
+    Runs in CHERIoT mode from reset. CSetBounds from cursors inside, at and
+    above the top, on small, large and sealed sources, CSetBoundsImm with an
+    unsigned immediate, and the exact and round-down variants, with
+    CHERIoT-Sail's tag, base and length.
+  iterations: 1
+  test_srcs: cheriot_setbounds_test/cheriot_setbounds_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_repr_window_test
+  desc: >
+    Runs in CHERIoT mode from reset. CSetAddr, CIncAddr and CIncAddrImm move
+    the cursor to every byte within 10 of both edges of the representable
+    window, for three exponents; the tag stays only inside the window.
+  iterations: 1
+  test_srcs: cheriot_repr_window_test/cheriot_repr_window_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
