@@ -19,6 +19,7 @@
 #define SCR_MNEPCC     23
 #define SCR_MTCC       28
 #define SCR_MTDC       29
+#define SCR_MSCRATCHC  30
 #define SCR_MEPCC      31
 
 // CSpecialRW, read only (cs1 = x0) and write only (cd = x0)
@@ -26,6 +27,8 @@
 .macro cspecialw scr, cs1;      .insn r 0x5b, 0, 0x01, x0, \cs1, x\scr;  .endm
 
 // Single source: funct7 0x7f, the field to read in the rs2 slot
+.macro cgetperm rd, cs1;        .insn r 0x5b, 0, 0x7f, \rd, \cs1, x0;    .endm
+.macro cgettype rd, cs1;        .insn r 0x5b, 0, 0x7f, \rd, \cs1, x1;    .endm
 .macro cgetbase rd, cs1;        .insn r 0x5b, 0, 0x7f, \rd, \cs1, x2;    .endm
 .macro cgetlen rd, cs1;         .insn r 0x5b, 0, 0x7f, \rd, \cs1, x3;    .endm
 .macro cgettag rd, cs1;         .insn r 0x5b, 0, 0x7f, \rd, \cs1, x4;    .endm
@@ -33,6 +36,7 @@
 .macro cgetaddr rd, cs1;        .insn r 0x5b, 0, 0x7f, \rd, \cs1, x15;   .endm
 
 .macro candperm cd, cs1, rs2;   .insn r 0x5b, 0, 0x0d, \cd, \cs1, \rs2;  .endm
+.macro csub rd, cs1, cs2;       .insn r 0x5b, 0, 0x14, \rd, \cs1, \cs2; .endm
 .macro csetaddr cd, cs1, rs2;   .insn r 0x5b, 0, 0x10, \cd, \cs1, \rs2;  .endm
 .macro csetequalexact rd, cs1, cs2; .insn r 0x5b, 0, 0x21, \rd, \cs1, \cs2; .endm
 .macro cincaddrimm cd, cs1, imm; .insn i 0x5b, 1, \cd, \cs1, \imm;       .endm
