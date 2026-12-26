@@ -69,6 +69,15 @@ class DConfig(pydantic.BaseModel):  # noqa
         return make_valid_pathlib_path(cls, v)
 
 
+class ExpectedFailure(pydantic.BaseModel):  # noqa
+    """A test that must fail, and the only failure it may show.
+
+    message is a regular expression; every error the test reports must match it.
+    """
+    message: str
+    reason: str
+
+
 class DTest(DConfig):  # noqa
     """Represent a entry for a single directed test.
 
@@ -87,6 +96,7 @@ class DTest(DConfig):  # noqa
     desc: str
     test_srcs: pathlib.Path
     iterations: pydantic.conint(gt=0)
+    expected_failure: Optional[ExpectedFailure] = None
 
     ##################################
     # DTest.VALIDATORS
