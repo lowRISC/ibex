@@ -19,6 +19,7 @@ interface core_ibex_dut_probe_if(input logic clk);
   logic                              mret;
   logic                              mnret;
   ibex_pkg::ibex_mubi_t              fetch_enable;
+  ibex_pkg::ibex_mubi_t              cheriot_enable;
   ibex_pkg::ibex_mubi_t              mcounteren_writable;
   logic                              core_sleep;
   logic                              alert_minor;
@@ -71,6 +72,7 @@ interface core_ibex_dut_probe_if(input logic clk);
 
   clocking dut_cb @(posedge clk);
     output fetch_enable;
+    output cheriot_enable;
     output debug_req;
     output mcounteren_writable;
     input reset;
