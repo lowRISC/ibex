@@ -14,6 +14,13 @@ class core_ibex_env_cfg extends uvm_object;
   bit                           enable_nested_irq;
   bit                           enable_debug_seq;
   bit                           disable_fetch_enable_seq;
+  // +cheriot_enable_on_write=<hex addr>: raise cheriot_enable_i cheriot_enable_delay cycles after
+  // the program writes to <addr>, so that a test can switch to CHERIoT mode while running.
+  bit[31:0]                     cheriot_enable_on_write;
+  // +cheriot_disable_on_write=<hex addr>: after the switch, lower the pin again the same way after
+  // a write to <addr>. The pin is one-way, so only a test that must fail uses this.
+  bit[31:0]                     cheriot_disable_on_write;
+  int unsigned                  cheriot_enable_delay = 6;
   bit                           disable_cosim;
   bit[31:0]                     max_interval;
   bit                           require_signature_addr;
@@ -68,6 +75,8 @@ class core_ibex_env_cfg extends uvm_object;
     void'($value$plusargs("enable_irq_multiple_seq=%0d", enable_irq_multiple_seq));
     void'($value$plusargs("enable_irq_nmi_seq=%0d", enable_irq_nmi_seq));
     void'($value$plusargs("enable_nested_irq=%0d", enable_nested_irq));
+    void'($value$plusargs("cheriot_enable_on_write=%h", cheriot_enable_on_write));
+    void'($value$plusargs("cheriot_disable_on_write=%h", cheriot_disable_on_write));
     void'($value$plusargs("enable_debug_seq=%0d", enable_debug_seq));
     void'($value$plusargs("disable_fetch_enable_seq=%0d", disable_fetch_enable_seq));
     void'($value$plusargs("disable_cosim=%0d", disable_cosim));
