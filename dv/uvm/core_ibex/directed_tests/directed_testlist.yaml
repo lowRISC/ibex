@@ -26,15 +26,58 @@
     PMPEnable: 1
   timeout_s: 300
 
+# TEST_CASE_1 enables the body of an arch test. Without it the test only boots and passes.
 - config: riscv-arch-tests
   ld_script: link.ld
   includes: .
   gcc_opts: -static -mcmodel=medany -fvisibility=hidden -nostdlib -nostartfiles
+            -DTEST_CASE_1=True
             -I../../../vendor/riscv-arch-tests/riscv-test-suite/env/
             -I../../../vendor/riscv-isa-sim/arch_test_target/spike/
   rtl_test: core_ibex_base_test
   rtl_params:
     PMPEnable: 1
+  timeout_s: 300
+
+# For tests that take a trap: adds the trap handler, aligned as Ibex needs it.
+- config: riscv-arch-tests-trap
+  ld_script: link.ld
+  includes: .
+  gcc_opts: -static -mcmodel=medany -fvisibility=hidden -nostdlib -nostartfiles
+            -DTEST_CASE_1=True -Drvtest_mtrap_routine=True -DRVMODEL_MTVEC_ALIGN=8
+            -I../../../vendor/riscv-arch-tests/riscv-test-suite/env/
+            -I../../../vendor/riscv-isa-sim/arch_test_target/spike/
+  rtl_test: core_ibex_base_test
+  rtl_params:
+    PMPEnable: 1
+  timeout_s: 300
+
+# Bitmanip tests: both the assembler and the core need the B extension.
+- config: riscv-arch-tests-b
+  ld_script: link.ld
+  includes: .
+  gcc_opts: -static -mcmodel=medany -fvisibility=hidden -nostdlib -nostartfiles
+            -DTEST_CASE_1=True -march=rv32imcb -mabi=ilp32
+            -I../../../vendor/riscv-arch-tests/riscv-test-suite/env/
+            -I../../../vendor/riscv-isa-sim/arch_test_target/spike/
+  rtl_test: core_ibex_base_test
+  rtl_params:
+    PMPEnable: 1
+    RV32B: ["ibex_pkg::RV32BFull", "ibex_pkg::RV32BBalanced"]
+  timeout_s: 300
+
+# Zbc is only in RV32BFull.
+- config: riscv-arch-tests-zbc
+  ld_script: link.ld
+  includes: .
+  gcc_opts: -static -mcmodel=medany -fvisibility=hidden -nostdlib -nostartfiles
+            -DTEST_CASE_1=True -march=rv32imcb -mabi=ilp32
+            -I../../../vendor/riscv-arch-tests/riscv-test-suite/env/
+            -I../../../vendor/riscv-isa-sim/arch_test_target/spike/
+  rtl_test: core_ibex_base_test
+  rtl_params:
+    PMPEnable: 1
+    RV32B: "ibex_pkg::RV32BFull"
   timeout_s: 300
 
 - config: epmp-tests
@@ -1181,7 +1224,7 @@
     riscv test - cebreak-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/C/src/cebreak-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-trap
 
 - test: cj-01
   desc: >
@@ -1594,224 +1637,224 @@
     riscv test - andn-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/andn-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: bclr-01
   desc: >
     riscv test - bclr-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/bclr-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: bclri-01
   desc: >
     riscv test - bclri-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/bclri-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: bext-01
   desc: >
     riscv test - bext-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/bext-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: bexti-01
   desc: >
     riscv test - bexti-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/bexti-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: binv-01
   desc: >
     riscv test - binv-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/binv-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: binvi-01
   desc: >
     riscv test - binvi-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/binvi-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: bset-01
   desc: >
     riscv test - bset-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/bset-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: bseti-01
   desc: >
     riscv test - bseti-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/bseti-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: clmul-01
   desc: >
     riscv test - clmul-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/clmul-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-zbc
 
 - test: clmulh-01
   desc: >
     riscv test - clmulh-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/clmulh-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-zbc
 
 - test: clmulr-01
   desc: >
     riscv test - clmulr-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/clmulr-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-zbc
 
 - test: clz-01
   desc: >
     riscv test - clz-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/clz-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: cpop-01
   desc: >
     riscv test - cpop-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/cpop-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: ctz-01
   desc: >
     riscv test - ctz-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/ctz-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: max-01
   desc: >
     riscv test - max-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/max-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: maxu-01
   desc: >
     riscv test - maxu-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/maxu-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: min-01
   desc: >
     riscv test - min-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/min-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: minu-01
   desc: >
     riscv test - minu-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/minu-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: orcb_32-01
   desc: >
     riscv test - orcb_32-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/orcb_32-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: orn-01
   desc: >
     riscv test - orn-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/orn-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: rev8_32-01
   desc: >
     riscv test - rev8_32-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/rev8_32-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: rol-01
   desc: >
     riscv test - rol-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/rol-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: ror-01
   desc: >
     riscv test - ror-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/ror-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: rori-01
   desc: >
     riscv test - rori-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/rori-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: sext-b-01
   desc: >
     riscv test - sext-b-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/sext-b-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: sext-h-01
   desc: >
     riscv test - sext-h-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/sext-h-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: sh1add-01
   desc: >
     riscv test - sh1add-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/sh1add-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: sh2add-01
   desc: >
     riscv test - sh2add-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/sh2add-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: sh3add-01
   desc: >
     riscv test - sh3add-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/sh3add-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: xnor-01
   desc: >
     riscv test - xnor-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/xnor-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 - test: zext-h_32-01
   desc: >
     riscv test - zext-h_32-01
   iterations: 1
   test_srcs: ../../../../vendor/riscv-arch-tests/riscv-test-suite/rv32i_m/B/src/zext-h_32-01.S
-  config: riscv-arch-tests
+  config: riscv-arch-tests-b
 
 # Test-suite: epmp-tests
 

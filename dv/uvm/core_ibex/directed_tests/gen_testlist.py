@@ -43,15 +43,58 @@ def add_configs_and_handwritten_directed_tests():
     PMPEnable: 1
   timeout_s: 300
 
+# TEST_CASE_1 enables the body of an arch test. Without it the test only boots and passes.
 - config: riscv-arch-tests
   ld_script: link.ld
   includes: .
   gcc_opts: -static -mcmodel=medany -fvisibility=hidden -nostdlib -nostartfiles
+            -DTEST_CASE_1=True
             -I../../../vendor/riscv-arch-tests/riscv-test-suite/env/
             -I../../../vendor/riscv-isa-sim/arch_test_target/spike/
   rtl_test: core_ibex_base_test
   rtl_params:
     PMPEnable: 1
+  timeout_s: 300
+
+# For tests that take a trap: adds the trap handler, aligned as Ibex needs it.
+- config: riscv-arch-tests-trap
+  ld_script: link.ld
+  includes: .
+  gcc_opts: -static -mcmodel=medany -fvisibility=hidden -nostdlib -nostartfiles
+            -DTEST_CASE_1=True -Drvtest_mtrap_routine=True -DRVMODEL_MTVEC_ALIGN=8
+            -I../../../vendor/riscv-arch-tests/riscv-test-suite/env/
+            -I../../../vendor/riscv-isa-sim/arch_test_target/spike/
+  rtl_test: core_ibex_base_test
+  rtl_params:
+    PMPEnable: 1
+  timeout_s: 300
+
+# Bitmanip tests: both the assembler and the core need the B extension.
+- config: riscv-arch-tests-b
+  ld_script: link.ld
+  includes: .
+  gcc_opts: -static -mcmodel=medany -fvisibility=hidden -nostdlib -nostartfiles
+            -DTEST_CASE_1=True -march=rv32imcb -mabi=ilp32
+            -I../../../vendor/riscv-arch-tests/riscv-test-suite/env/
+            -I../../../vendor/riscv-isa-sim/arch_test_target/spike/
+  rtl_test: core_ibex_base_test
+  rtl_params:
+    PMPEnable: 1
+    RV32B: ["ibex_pkg::RV32BFull", "ibex_pkg::RV32BBalanced"]
+  timeout_s: 300
+
+# Zbc is only in RV32BFull.
+- config: riscv-arch-tests-zbc
+  ld_script: link.ld
+  includes: .
+  gcc_opts: -static -mcmodel=medany -fvisibility=hidden -nostdlib -nostartfiles
+            -DTEST_CASE_1=True -march=rv32imcb -mabi=ilp32
+            -I../../../vendor/riscv-arch-tests/riscv-test-suite/env/
+            -I../../../vendor/riscv-isa-sim/arch_test_target/spike/
+  rtl_test: core_ibex_base_test
+  rtl_params:
+    PMPEnable: 1
+    RV32B: "ibex_pkg::RV32BFull"
   timeout_s: 300
 
 - config: epmp-tests
@@ -650,7 +693,7 @@ def add_configs_and_handwritten_directed_tests():
     with open('directed_testlist.yaml', "a") as f:
         f.write(testlist_string)
 
-def append_directed_testlist(tests, test_suite, test_suite_name, is_assembly):
+def append_directed_testlist(tests, test_suite, test_suite_name, is_assembly, get_config=None):
     testlist_string = '''
 # Test-suite: {test_suite_name}
 '''.format(test_suite_name = test_suite_name)
@@ -662,6 +705,7 @@ def append_directed_testlist(tests, test_suite, test_suite_name, is_assembly):
                                     if f.endswith(extension))
         for test_name_str in available_testlist:
             test_name = test_name_str.split(extension)[0]
+            config = get_config(test_group_name, test_name) if get_config else test_suite_name
             testlist_string = testlist_string + '''
 - test: {test_name}
   desc: >
@@ -670,10 +714,17 @@ def append_directed_testlist(tests, test_suite, test_suite_name, is_assembly):
   test_srcs: {test_suite}{test_group_name}/{test_name}{extension}
   config: {config}
 '''.format(test_name = test_name, test_group_name = test_group_name, test_suite = test_suite,
-    config = test_suite_name, extension = extension)
+    config = config, extension = extension)
 
     with open('directed_testlist.yaml', "a") as f:
         f.write(testlist_string)
+
+def get_arch_test_config(test_group_name, test_name):
+    if test_name == 'cebreak-01':
+        return 'riscv-arch-tests-trap'
+    if test_group_name != 'rv32i_m/B/src':
+        return 'riscv-arch-tests'
+    return 'riscv-arch-tests-zbc' if test_name.startswith('clmul') else 'riscv-arch-tests-b'
 
 def _main() -> int:
     parser = argparse.ArgumentParser()
@@ -704,7 +755,8 @@ def _main() -> int:
 
     if 'riscv-arch-tests' in test_suite_list or test_suite == 'all':
         arch_tests = ['rv32i_m/M/src', 'rv32i_m/C/src', 'rv32i_m/Zifencei/src', 'rv32i_m/I/src', 'rv32i_m/B/src']
-        append_directed_testlist(arch_tests, '../../../../vendor/riscv-arch-tests/riscv-test-suite/', 'riscv-arch-tests', 1)
+        append_directed_testlist(arch_tests, '../../../../vendor/riscv-arch-tests/riscv-test-suite/', 'riscv-arch-tests', 1,
+                                 get_arch_test_config)
 
     if 'epmp-tests' in test_suite_list or test_suite == 'all':
         append_directed_testlist({'outputs'}, '../../../../vendor/riscv-isa-sim/tests/mseccfg/gengen_src/', 'epmp-tests', 0)
