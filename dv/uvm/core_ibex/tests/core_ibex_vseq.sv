@@ -170,6 +170,16 @@ class core_ibex_vseq extends uvm_sequence;
     irq_raise_nmi_seq_h.start(p_sequencer.irq_seqr);
   endtask
 
+  // Drives the interrupt lines named by mip once, with no delay
+  virtual task start_irq_set_seq(bit [31:0] mip);
+    irq_set_seq seq_h = irq_set_seq::type_id::create("irq_set_seq_h");
+    seq_h.mip = mip;
+    seq_h.num_of_iterations = 1;
+    seq_h.max_interval = 1;
+    seq_h.max_delay = 0;
+    seq_h.start(p_sequencer.irq_seqr);
+  endtask
+
   virtual task start_irq_drop_seq();
     irq_drop_seq_h.start(p_sequencer.irq_seqr);
   endtask

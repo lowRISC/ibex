@@ -32,6 +32,10 @@ class core_ibex_base_test extends uvm_test;
   uvm_tlm_analysis_fifo #(ibex_mem_intf_seq_item) item_collected_port;
   uvm_tlm_analysis_fifo #(ibex_mem_intf_seq_item) test_done_port;
   uvm_tlm_analysis_fifo #(irq_seq_item)           irq_collected_port;
+  // Data-side transactions for the +cheriot_enable_on_write watcher, connected only when used.
+  uvm_tlm_analysis_fifo #(ibex_mem_intf_seq_item) cheriot_enable_port;
+  // Data-side transactions for the +irq_on_write watcher, connected only when used.
+  uvm_tlm_analysis_fifo #(ibex_mem_intf_seq_item) irq_on_write_port;
   uvm_phase                                       cur_run_phase;
   bit                                             test_done = 1'b0;
   // Set once all helper objections are dropped at test end.
@@ -46,6 +50,8 @@ class core_ibex_base_test extends uvm_test;
     uvm_report_server::set_server(ibex_report_server);
     item_collected_port = new("item_collected_port_test", this);
     test_done_port = new("test_done_port_instance", this);
+    cheriot_enable_port = new("cheriot_enable_port", this);
+    irq_on_write_port   = new("irq_on_write_port", this);
     irq_collected_port  = new("irq_collected_port_test", this);
   endfunction
 
@@ -215,12 +221,57 @@ class core_ibex_base_test extends uvm_test;
       this.item_collected_port.analysis_export);
     env.data_if_response_agent.monitor.item_collected_port.connect(
       this.test_done_port.analysis_export);
+    if (cfg.cheriot_enable_on_write != 0) begin
+      env.data_if_response_agent.monitor.item_collected_port.connect(
+        this.cheriot_enable_port.analysis_export);
+    end
+    if (cfg.irq_on_write != 0) begin
+      env.data_if_response_agent.monitor.item_collected_port.connect(
+        this.irq_on_write_port.analysis_export);
+    end
     env.irq_agent.monitor.irq_port.connect(this.irq_collected_port.analysis_export);
     // Connect the data memory seq to the cosim agent
     // This allows the cosim memory to be updated to match when we generate random data in
     // response to a read from uninit memory.
     vseq.data_intf_seq.cosim_agent = env.cosim_agent;
   endfunction
+
+  // Raise cheriot_enable_i once, cfg.cheriot_enable_delay cycles after the program writes to
+  // cfg.cheriot_enable_on_write, so that the store has left writeback first. Only
+  // +cheriot_disable_on_write lowers it again, the same way.
+  virtual task watch_cheriot_enable_trigger();
+    ibex_mem_intf_seq_item txn;
+    forever begin
+      cheriot_enable_port.get(txn);
+      if (txn.read_write == WRITE && txn.addr == cfg.cheriot_enable_on_write) break;
+    end
+    clk_vif.wait_clks(cfg.cheriot_enable_delay);
+    dut_vif.dut_cb.cheriot_enable <= ibex_pkg::IbexMuBiOn;
+    `uvm_info(`gfn, $sformatf("cheriot_enable_i raised %0d cycles after the write to 0x%08h",
+                              cfg.cheriot_enable_delay, cfg.cheriot_enable_on_write), UVM_LOW)
+    if (cfg.cheriot_disable_on_write == 0) return;
+    forever begin
+      cheriot_enable_port.get(txn);
+      if (txn.read_write == WRITE && txn.addr == cfg.cheriot_disable_on_write) break;
+    end
+    clk_vif.wait_clks(cfg.cheriot_enable_delay);
+    dut_vif.dut_cb.cheriot_enable <= ibex_pkg::IbexMuBiOff;
+    `uvm_info(`gfn, $sformatf("cheriot_enable_i lowered %0d cycles after the write to 0x%08h",
+                              cfg.cheriot_enable_delay, cfg.cheriot_disable_on_write), UVM_LOW)
+  endtask
+
+  // Drive the interrupt lines the program names in each write to cfg.irq_on_write, so that a test
+  // can raise an interrupt while it runs code that cannot write, and lower it from its handler.
+  virtual task watch_irq_on_write();
+    ibex_mem_intf_seq_item txn;
+    forever begin
+      irq_on_write_port.get(txn);
+      if (txn.read_write != WRITE || txn.addr != cfg.irq_on_write) continue;
+      clk_vif.wait_clks(cfg.irq_on_write_delay);
+      vseq.start_irq_set_seq(txn.data);
+      `uvm_info(`gfn, $sformatf("Interrupt lines set to mip 0x%08h", txn.data), UVM_LOW)
+    end
+  endtask
 
   virtual task run_phase(uvm_phase phase);
     enable_irq_seq = cfg.enable_irq_single_seq || cfg.enable_irq_multiple_seq;
@@ -231,6 +282,13 @@ class core_ibex_base_test extends uvm_test;
     clk_vif.wait_clks(100);
     load_binary_to_mems();
     dut_vif.dut_cb.fetch_enable <= ibex_pkg::IbexMuBiOn;
+
+    if (cfg.cheriot_enable_on_write != 0) begin
+      fork watch_cheriot_enable_trigger(); join_none
+    end
+    if (cfg.irq_on_write != 0) begin
+      fork watch_irq_on_write(); join_none
+    end
 
     fork
       send_stimulus();
