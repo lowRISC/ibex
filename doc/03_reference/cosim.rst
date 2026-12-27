@@ -138,6 +138,7 @@ One interrupt or debug request may take priority over another when they all occu
 If interrupt and debug request notification is associated exclusively with retired instructions the co-simulation system cannot correctly prioritise multiple interrupts and debug requests.
 To deal with this the RVFI can also signal an interrupt event not associated with an instruction by setting ``rvfi_ext_irq_valid`` without setting ``rvfi_valid``.
 When this is set the interrupt related RVFI signals are valid and provide the interrupt state.
+The core signals this in the cycle it commits to the interrupt, and the DV environment then also calls ``set_irq_taken``, so the co-simulation takes an interrupt that was already pending before a change of privilege or of ``mstatus``.MIE enabled it.
 The RVFI is used in this way, as opposed to a separate notification interface, so the interrupt notifications are ordered relative to the retired instructions.
 
 See the comments in :file:`rtl/ibex_core.sv`, around the ``new_debug_req``, ``new_nmi``, ``new_irq`` and ``rvfi_irq_valid`` signals for further details.

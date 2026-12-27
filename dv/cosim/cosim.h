@@ -100,6 +100,14 @@ class Cosim {
   // new interrupt that is enabled it will step straight to that handler).
   virtual void set_mip(uint32_t pre_mip, uint32_t post_mip) = 0;
 
+  // Tell the co-simulator that the DUT took an interrupt, with the MIP value it
+  // used.
+  //
+  // `set_mip` only takes an interrupt when MIP newly enables one. This also
+  // takes one that was already pending and that a change of privilege or of MIE
+  // made takeable. Call it after `set_mip`.
+  virtual void set_irq_taken(uint32_t mip) = 0;
+
   // Set the state of the NMI (non-maskable interrupt) line.
   //
   // The NMI signal is a level triggered interrupt. It is taken as a resumable
