@@ -109,7 +109,6 @@ class RegressionMetadata(scripts_lib.testdata_cls):
     ibex_root                   : pathlib.Path = field(init=False, compare=False, default_factory=pathlib.Path)
     riscvdv_root                : pathlib.Path = field(init=False, compare=False, default_factory=pathlib.Path)
     ot_lowrisc_ip               : pathlib.Path = field(init=False, compare=False, default_factory=pathlib.Path)
-    ot_xcelium_cov_scripts      : pathlib.Path = field(init=False, compare=False, default_factory=pathlib.Path)
     ibex_dv_root                : pathlib.Path = field(init=False, compare=False, default_factory=pathlib.Path)
     dir_build                   : pathlib.Path = field(init=False, compare=False, default_factory=pathlib.Path)
     dir_instruction_generator   : pathlib.Path = field(init=False, compare=False, default_factory=pathlib.Path)
@@ -130,7 +129,6 @@ class RegressionMetadata(scripts_lib.testdata_cls):
         self.pickle_file                 = self.dir_metadata/'metadata.pickle'
         self.yaml_file                   = self.dir_metadata/'metadata.yaml'
         self.ibex_configs                = self.ibex_root/'ibex_configs.yaml'
-        self.ot_xcelium_cov_scripts      = self.ot_lowrisc_ip/'dv'/'tools'/'xcelium'
         self.ibex_riscvdv_simulator_yaml = self.ibex_dv_root/'yaml'/'rtl_simulation.yaml'
         self.ibex_riscvdv_customtarget   = self.ibex_dv_root/'riscv_dv_extension'
         self.ibex_riscvdv_testlist       = self.ibex_riscvdv_customtarget/'testlist.yaml'

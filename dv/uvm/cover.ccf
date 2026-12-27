@@ -1,0 +1,8 @@
+// Copyright lowRISC contributors.
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+
+include_ccf ${dv_root}/tools/xcelium/cover.ccf
+
+// Score the different paths between the same two states (lowRISC/ibex#2538).
+set_fsm_arc_scoring

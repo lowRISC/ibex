@@ -34,6 +34,13 @@ tb-compile-vars-path := $(BUILD-DIR)/.tb.vars.mk
 -include $(tb-compile-vars-path)
 tb-compile-vars-prereq = $(call vars-prereq,comp,compiling TB,$(rtl-tb-compile-var-deps))
 
+ifeq ($(SIMULATOR)-$(COV),xlm-1)
+# Track the Ibex configuration and both files it includes.
+$(TB-COMPILE-STAMP): ../cover.ccf \
+  $(dv_root)/tools/xcelium/cover.ccf \
+  $(dv_root)/tools/xcelium/common.ccf
+endif
+
 $(METADATA-DIR)/tb.compile.stamp: \
   $(tb-compile-vars-prereq) $(all-verilog) $(all-cpp) $(risc-dv-files) \
   scripts/compile_tb.py yaml/rtl_simulation.yaml \
