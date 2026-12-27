@@ -66,6 +66,12 @@ void riscv_cosim_set_csr(Cosim *cosim, const int csr_id,
   cosim->set_csr(csr_id, (uint32_t)csr_val[0]);
 }
 
+void riscv_cosim_get_csr(Cosim *cosim, const int csr_id, svBitVecVal *csr_val) {
+  assert(cosim);
+
+  csr_val[0] = cosim->get_csr(csr_id);
+}
+
 void riscv_cosim_set_ic_scr_key_valid(Cosim *cosim, svBit valid) {
   assert(cosim);
 

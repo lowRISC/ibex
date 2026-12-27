@@ -172,9 +172,26 @@ class ibex_cosim_scoreboard extends uvm_scoreboard;
         end else begin
           `uvm_fatal(`gfn, get_cosim_error_str())
         end
+      end else if (rvfi_instr.trap && !cfg.relax_cosim_check) begin
+        bit [31:0] trap_pc = rvfi_instr.pc;
+        bit [31:0] cosim_mtval;
+
+        riscv_cosim_get_csr(cosim_handle, ibex_pkg::CSR_MTVAL, cosim_mtval);
+        fork
+          check_mtval(trap_pc, cosim_mtval);
+        join_none
       end
     end
   endtask: run_cosim_rvfi
+
+  // A trap on RVFI is seen up to one cycle before the core writes mtval.
+  task check_mtval(bit [31:0] pc, bit [31:0] cosim_mtval);
+    @(posedge dut_vif.clk);
+    if (dut_vif.mtval !== cosim_mtval) begin
+      `uvm_fatal(`gfn, $sformatf("mtval mismatch for trap at PC %08x: DUT %08x, cosim %08x", pc,
+                                 dut_vif.mtval, cosim_mtval))
+    end
+  endtask: check_mtval
 
   task run_cosim_dmem();
     ibex_mem_intf_seq_item mem_op;
