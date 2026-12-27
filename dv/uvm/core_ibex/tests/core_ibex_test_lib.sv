@@ -2106,6 +2106,8 @@ class core_ibex_invalid_csr_test extends core_ibex_directed_test;
   `uvm_component_utils(core_ibex_invalid_csr_test)
   `uvm_component_new
 
+  int unsigned num_illegal_csr_accesses;
+
   virtual function void build_phase(uvm_phase phase);
     super.build_phase(phase);
     // The first illegal CSR access can be at the start of <main>.
@@ -2118,8 +2120,14 @@ class core_ibex_invalid_csr_test extends core_ibex_directed_test;
       wait (csr_vif.csr_cb.csr_access == 1'b1);
       check_illegal_insn($sformatf("Core did not treat access to CSR 0x%0x from %0s as illegal",
                                    csr_vif.csr_cb.csr_addr, init_operating_mode));
+      num_illegal_csr_accesses++;
     end
   endtask
+
+  virtual function void check_phase(uvm_phase phase);
+    super.check_phase(phase);
+    `DV_CHECK_NE(num_illegal_csr_accesses, 0, "The program made no illegal CSR access")
+  endfunction
 
 endclass
 
