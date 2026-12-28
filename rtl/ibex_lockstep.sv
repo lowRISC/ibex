@@ -300,8 +300,8 @@ module ibex_lockstep import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   logic [TagSizeECC-1:0]                shadow_tag_rdata_delayed [IC_NUM_WAYS];
   logic [LineSizeECC-1:0]               shadow_data_rdata_delayed [IC_NUM_WAYS];
   if (LockstepOffset > 1) begin : gen_multi_cycle_delay
-    logic [TagSizeECC-1:0]  shadow_tag_rdata_q [IC_NUM_WAYS][LockstepOffset];
-    logic [LineSizeECC-1:0] shadow_data_rdata_q [IC_NUM_WAYS][LockstepOffset];
+    logic [TagSizeECC-1:0]  shadow_tag_rdata_q [LockstepOffset][IC_NUM_WAYS];
+    logic [LineSizeECC-1:0] shadow_data_rdata_q [LockstepOffset][IC_NUM_WAYS];
 
     assign shadow_tag_rdata_delayed = shadow_tag_rdata_q[0];
     assign shadow_data_rdata_delayed = shadow_data_rdata_q[0];
