@@ -61,13 +61,13 @@ following:
 ```
 2K performance run parameters for coremark.
 CoreMark Size    : 666
-Total ticks      : 4244465
-Total time (secs): 8
-Iterations/Sec   : 1
+Total ticks      : 2932756
+Total time (secs): 5
+Iterations/Sec   : 2
 Iterations       : 10
-Compiler version : GCC
+Compiler version : Clang
 Compiler flags   :
-Memory location  :
+Memory location  : STACK
 seedcrc          : 0xe9f5
 [0]crclist       : 0xe714
 [0]crcmatrix     : 0x1fd7
@@ -100,6 +100,19 @@ listed in the README:
 | "maxperf"            | rv32im   |
 | "maxperf-pmp-bmfull" | rv32imcb |
 
+These are the results with the lowRISC toolchain `20260913-1` (Clang 22).
+Code size is the size of CoreMark's own functions (those in `core_*.c`, as
+listed by `llvm-nm --print-size -l`), without the platform support, `printf`
+and startup code.
+
+| Config               | ISA      | CoreMark/MHz | Code size (bytes) |
+|----------------------|----------|--------------|-------------------|
+| "small"              | rv32im   | 2.63         | 19308             |
+| "small"              | rv32imc  | 2.59         | 14198             |
+| "maxperf"            | rv32im   | 3.41         | 19308             |
+| "maxperf"            | rv32imc  | 3.37         | 14198             |
+| "maxperf-pmp-bmfull" | rv32imcb | 3.41         | 14044             |
+
 ### CoreMark score
 
 A CoreMark score is given as the number of iterations executed per second. The
@@ -109,13 +122,13 @@ a useful CoreMark score from the simulation you need to choose a clock speed the
 Ibex implementation you are interested in would run at, e.g. 100 MHz, taking
 the above example:
 
-* 10 iterations take 4244465 clock cycles
-* So at 100 MHz Ibex would execute (100 * 10^6) / (4244465 / 10) = 235.6
+* 10 iterations take 2932756 clock cycles
+* So at 100 MHz Ibex would execute (100 * 10^6) / (2932756 / 10) = 341.0
   Iterations in 1 second.
-* CoreMark (at 100 MHz) is 235.6
+* CoreMark (at 100 MHz) is 341.0
 
 CoreMark/MHz is often used instead of a raw CoreMark score. The example above
-gives a CoreMark/MHz of 2.36 (235.6 / 100 rounded to 2 decimal places).
+gives a CoreMark/MHz of 3.41 (341.0 / 100 rounded to 2 decimal places).
 
 To directly produce CoreMark/MHz from the number of iterations (I) and total
 ticks (T) use the follow formula:

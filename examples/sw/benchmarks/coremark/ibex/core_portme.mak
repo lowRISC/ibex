@@ -30,8 +30,13 @@ LD = riscv32-unknown-elf-ld
 AS = riscv32-unknown-elf-as
 # Flag : CFLAGS
 #	Use this flag to define compiler options. Note, you can add compiler options from the command line using XCFLAGS="other flags"
-PORT_CFLAGS = -g -march=$(RV_ISA) -mabi=ilp32 -static -mcmodel=medlow \
-  -O3 -falign-functions=16 -finline-functions \
+# The optimizations are those of the former GCC build: -funroll-loops -mllvm
+# -unroll-runtime and -mtune=sifive-e31 stand in for -funroll-all-loops and
+# -mtune=sifive-3-series, DFA jump threading for GCC's jump threading through
+# the state machine. Clang has no -falign-jumps.
+PORT_CFLAGS = -g -march=$(RV_ISA) -mabi=ilp32 -static -mcmodel=medlow -mtune=sifive-e31 \
+  -O3 -falign-functions=16 -funroll-loops -mllvm -unroll-runtime \
+  -finline-functions -mllvm -enable-dfa-jump-thread \
   -nostdlib -nostartfiles -ffreestanding -mstrict-align \
 	-DTOTAL_DATA_SIZE=2000 -DMAIN_HAS_NOARGC=1 \
 	-DPERFORMANCE_RUN=1
