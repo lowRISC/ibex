@@ -43,6 +43,9 @@ To build CoreMark:
 make -C ./examples/sw/benchmarks/coremark/
 ```
 
+This uses Clang from the LLVM-based [lowRISC toolchain](https://github.com/lowRISC/lowrisc-toolchains/releases).
+As that toolchain has no C standard library or compiler runtime, CoreMark reports its results without floating point.
+
 To run CoreMark (after building a suitable simulator binary, see above):
 
 ```shell
