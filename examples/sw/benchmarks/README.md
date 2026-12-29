@@ -94,24 +94,29 @@ rebuild.
 The following ISA strings give the best performance for the Ibex configurations
 listed in the README:
 
-| Config               | Best ISA |
-|----------------------|----------|
-| "small"              | rv32im   |
-| "maxperf"            | rv32im   |
-| "maxperf-pmp-bmfull" | rv32imcb |
+| Config               | Best ISA                         |
+|----------------------|----------------------------------|
+| "small"              | rv32im                           |
+| "maxperf"            | rv32im                           |
+| "maxperf-pmp-bmfull" | rv32im_zba_zbb_zbc_zbs_zbkb_zbkx |
 
 These are the results with the lowRISC toolchain `20260913-1` (Clang 22).
 Code size is the size of CoreMark's own functions (those in `core_*.c`, as
 listed by `llvm-nm --print-size -l`), without the platform support, `printf`
 and startup code.
 
-| Config               | ISA      | CoreMark/MHz | Code size (bytes) |
-|----------------------|----------|--------------|-------------------|
-| "small"              | rv32im   | 2.63         | 19308             |
-| "small"              | rv32imc  | 2.59         | 14198             |
-| "maxperf"            | rv32im   | 3.41         | 19308             |
-| "maxperf"            | rv32imc  | 3.37         | 14198             |
-| "maxperf-pmp-bmfull" | rv32imcb | 3.41         | 14044             |
+| Config               | ISA                                        | CoreMark/MHz | Code size (bytes) |
+|----------------------|--------------------------------------------|--------------|-------------------|
+| "small"              | rv32im                                     | 2.63         | 19308             |
+| "small"              | rv32imc                                    | 2.59         | 14198             |
+| "maxperf"            | rv32im                                     | 3.41         | 19308             |
+| "maxperf"            | rv32imc                                    | 3.37         | 14198             |
+| "maxperf"            | rv32imc_zcb_zcmp                           | 3.35         | 13072             |
+| "maxperf-pmp-bmfull" | rv32im_zba_zbb_zbc_zbs_zbkb_zbkx           | 3.47         | 19020             |
+| "maxperf-pmp-bmfull" | rv32imc_zba_zbb_zbc_zbs_zbkb_zbkx          | 3.41         | 14018             |
+| "maxperf-pmp-bmfull" | rv32imc_zba_zbb_zbc_zbs_zbkb_zbkx_zcb_zcmp | 3.42         | 12888             |
+
+Zcb and Zcmp give the smallest code, B the highest performance.
 
 ### CoreMark score
 
