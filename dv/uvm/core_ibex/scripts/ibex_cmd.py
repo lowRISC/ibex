@@ -122,8 +122,9 @@ def get_isas_for_config(cfg: Config) -> Tuple[str, str]:
 
     # Clang needs lowercase extension names, and its 'b' is only Zba/Zbb/Zbs.
     # Zicsr and Zifencei let GNU objdump decode CSR accesses and fence.i.
+    # Every Ibex implements Smrnmi, which the cosim adds by itself.
     toolchain_isa = '_'.join([base_isa, 'zicsr', 'zifencei'] + bitmanip_isa +
-                             zc_isa).lower()
+                             zc_isa + ['smrnmi']).lower()
 
     return (toolchain_isa, '_'.join([base_isa] + bitmanip_isa + zc_isa))
 

@@ -160,8 +160,7 @@ class ibex_asm_program_gen extends riscv_asm_program_gen;
                             .core_status(FINISHED_IRQ));
     pop_gpr_from_kernel_stack(MNSTATUS, MNSCRATCH, cfg.mstatus_mprv, cfg.sp, cfg.tp, instr);
     instr = {instr,
-             // MNRET, given by its encoding as older assemblers do not know it
-             ".4byte 0x70200073 # mnret",
+             "mnret",
              $sformatf("1: la x%0d, test_done", cfg.scratch_reg),
              $sformatf("jalr x0, x%0d, 0", cfg.scratch_reg)};
     gen_section(get_label("nmi_handler", hart), instr);

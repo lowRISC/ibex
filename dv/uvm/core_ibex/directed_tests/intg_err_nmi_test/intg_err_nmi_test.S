@@ -52,7 +52,7 @@ RVTEST_CODE_BEGIN
 
   la   t0, vector_table
   csrw mtvec, t0
-  csrsi CSR_MNSTATUS, MNSTATUS_NMIE
+  csrsi mnstatus, MNSTATUS_NMIE
   li   s0, BUF
   li   s9, 0
   li   s10, 0
@@ -115,13 +115,13 @@ exc_handler:
   mret
 
 nmi_handler:
-  csrr t5, CSR_MNCAUSE
+  csrr t5, mncause
   li   t6, MNCAUSE_NMI_INT_ECC
   bne  t5, t6, fail
   csrr t5, CSR_MNVAL
   bne  t5, s11, fail
   addi s10, s10, 1
-  MNRET
+  mnret
 
 RVTEST_CODE_END
 

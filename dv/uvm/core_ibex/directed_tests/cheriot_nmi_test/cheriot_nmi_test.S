@@ -129,7 +129,7 @@ _start:
 
   # SCR 21 is reserved and the integer mnepc CSR is illegal in CHERIoT mode.
   cspecialr x5, SCR_NMI_RSVD
-  csrr x5, CSR_MNEPC
+  csrr x5, mnepc
   check_counts 0, 2
   set_exc_handler fail
 
@@ -151,20 +151,20 @@ _start:
   # interrupt in.
   csrsi mstatus, MSTATUS_MIE
   csrr x7, mstatus
-  csrsi CSR_MNSTATUS, MNSTATUS_NMIE
+  csrsi mnstatus, MNSTATUS_NMIE
   take_nmi after_wfi_plain
   check_counts 1, 2
   csrr x5, mstatus
   bne  x5, x7, fail
   # MNRET set NMIE again.
-  check_csr CSR_MNSTATUS, MNSTATUS_MNPP|MNSTATUS_NMIE, x5, x7
+  check_csr mnstatus, MNSTATUS_MNPP|MNSTATUS_NMIE, x5, x7
 
   ############################################################################
   # NMI inside a trap handler
   ############################################################################
 
   set_exc_handler exc_with_nmi
-  csrr x5, CSR_MNEPC
+  csrr x5, mnepc
   check_counts 2, 3
 
   ############################################################################
@@ -197,7 +197,7 @@ _start:
   jr   x5
 no_sr:
   li   x7, MTVAL_PCC_SR
-  MNRET
+  mnret
   li   x7, MTVAL_MNTCC_SR
   cspecialr x5, SCR_MNTCC
   # c9 still has SR.
@@ -234,17 +234,17 @@ nmi_plain:
   csrr x12, mstatus
   bne  x12, x7, fail
 nmi_checks:
-  check_csr CSR_MNCAUSE, MNCAUSE_NMI_EXT, x12, x15
-  check_csr CSR_MNSTATUS, MNSTATUS_MNPP, x12, x15
+  check_csr mncause, MNCAUSE_NMI_EXT, x12, x15
+  check_csr mnstatus, MNSTATUS_MNPP, x12, x15
   # mnepcc is the interrupted PCC.
   check_scr SCR_MNEPCC, x6, x12
 nmi_return:
   addi x10, x10, 1
-  MNRET
+  mnret
 
 # NMI whose handler takes an exception.
 nmi_with_exc:
-  csrr x12, CSR_MNEPC
+  csrr x12, mnepc
   # Back from the exception: NMIE is still clear and mnepcc intact.
   j    nmi_checks
 
@@ -275,7 +275,7 @@ exc_with_nmi:
 # Illegal instruction inside the NMI handler: taken through mtcc with NMIE
 # clear.
 exc_in_nmi:
-  check_csr CSR_MNSTATUS, MNSTATUS_MNPP, x3, x4
+  check_csr mnstatus, MNSTATUS_MNPP, x3, x4
 exc_illegal:
   check_csr mcause, MCAUSE_ILLEGAL, x3, x4
   j    exc_skip
@@ -284,7 +284,7 @@ exc_illegal:
 # this is a regular trap.
 exc_mnepcc_untagged:
   check_cheri_fault
-  check_csr CSR_MNSTATUS, MNSTATUS_MNPP|MNSTATUS_NMIE, x3, x4
+  check_csr mnstatus, MNSTATUS_MNPP|MNSTATUS_NMIE, x3, x4
   ccleartag x4, x6
   check_scr SCR_MEPCC, x4, x3
   # Resume there with a valid capability.
@@ -297,12 +297,12 @@ exc_mnepcc_untagged:
 # clear and mnepcc is the interrupted PCC, so MNRET resumes the main code.
 exc_mntcc_untagged:
   check_cheri_fault
-  check_csr CSR_MNSTATUS, MNSTATUS_MNPP, x3, x4
+  check_csr mnstatus, MNSTATUS_MNPP, x3, x4
   check_scr SCR_MEPCC, x5, x3
   check_scr SCR_MNEPCC, x6, x3
   addi x10, x10, 1
   addi x11, x11, 1
-  MNRET
+  mnret
 #endif
 
 # SR violation: skip the instruction.

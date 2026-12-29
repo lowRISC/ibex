@@ -17,6 +17,8 @@
 # The bench reads core status at +signature_addr, 4 bytes above SIGNATURE_ADDR.
 #define STATUS_ADDR (SIGNATURE_ADDR + 4)
 
+# report_csr also needs the number of a CSR
+#define CSR_MNEPC 0x741
 #define MNCAUSE_NMI_EXT 0x8000001f
 #define MNCAUSE_NMI_INT 0xffffffe0
 # 32-bit illegal instruction (csrrw zero, cycle, zero)
@@ -80,35 +82,35 @@ RVTEST_CODE_BEGIN
   ############################################################################
 
   # NMIE is clear and MNPP is U after reset.
-  check_csr CSR_MNSTATUS, 0
-  check_csr CSR_MNSCRATCH, 0
-  check_csr CSR_MNEPC, 0
-  check_csr CSR_MNCAUSE, 0
+  check_csr mnstatus, 0
+  check_csr mnscratch, 0
+  check_csr mnepc, 0
+  check_csr mncause, 0
   check_csr CSR_MNVAL, 0
 
   li   t0, 0xa5a5a5a5
-  csrw CSR_MNSCRATCH, t0
-  check_csr CSR_MNSCRATCH, 0xa5a5a5a5
+  csrw mnscratch, t0
+  check_csr mnscratch, 0xa5a5a5a5
 
   # Bit 0 of mnepc is always zero.
   li   t0, 0xffffffff
-  csrw CSR_MNEPC, t0
-  check_csr CSR_MNEPC, 0xfffffffe
-  csrw CSR_MNEPC, zero
+  csrw mnepc, t0
+  check_csr mnepc, 0xfffffffe
+  csrw mnepc, zero
 
   li   t0, MNCAUSE_NMI_INT
-  csrw CSR_MNCAUSE, t0
-  check_csr CSR_MNCAUSE, MNCAUSE_NMI_INT
-  csrw CSR_MNCAUSE, zero
+  csrw mncause, t0
+  check_csr mncause, MNCAUSE_NMI_INT
+  csrw mncause, zero
 
   # MNPP only holds M and U. Clearing it does not set NMIE.
   li   t0, 0x0800
-  csrw CSR_MNSTATUS, t0
-  check_csr CSR_MNSTATUS, 0
+  csrw mnstatus, t0
+  check_csr mnstatus, 0
   li   t0, MNSTATUS_MNPP
-  csrw CSR_MNSTATUS, t0
-  check_csr CSR_MNSTATUS, MNSTATUS_MNPP
-  csrw CSR_MNSTATUS, zero
+  csrw mnstatus, t0
+  check_csr mnstatus, MNSTATUS_MNPP
+  csrw mnstatus, zero
 
   # mnval is read-only.
   set_exc_handler exc_illegal
@@ -140,11 +142,11 @@ write_mnval:
   nop
   nop
   bnez a4, fail
-  check_csr CSR_MNCAUSE, 0
+  check_csr mncause, 0
 
   # Setting NMIE lets the pending NMI in before the next instruction.
   set_nmi_handler nmi_first
-  csrsi CSR_MNSTATUS, MNSTATUS_NMIE
+  csrsi mnstatus, MNSTATUS_NMIE
 after_nmie:
   li   t0, 1
   bne  a4, t0, fail
@@ -157,23 +159,23 @@ after_nmie:
   bne  t0, s0, fail
 
   # Software cannot clear NMIE.
-  csrci CSR_MNSTATUS, MNSTATUS_NMIE
-  check_csr CSR_MNSTATUS, MNSTATUS_MNPP|MNSTATUS_NMIE
+  csrci mnstatus, MNSTATUS_NMIE
+  check_csr mnstatus, MNSTATUS_MNPP|MNSTATUS_NMIE
 
   # Only NMIE and MNPP are implemented.
   li   t0, -1
-  csrw CSR_MNSTATUS, t0
-  check_csr CSR_MNSTATUS, MNSTATUS_MNPP|MNSTATUS_NMIE
+  csrw mnstatus, t0
+  check_csr mnstatus, MNSTATUS_MNPP|MNSTATUS_NMIE
 
   # MNRET with NMIE set jumps to mnepc and leaves NMIE and MNPP alone.
   la   t0, after_mnret
-  csrw CSR_MNEPC, t0
-  MNRET
+  csrw mnepc, t0
+  mnret
   j    fail
 after_mnret:
-  check_csr CSR_MNSTATUS, MNSTATUS_MNPP|MNSTATUS_NMIE
-  csrw CSR_MNSTATUS, zero
-  check_csr CSR_MNSTATUS, MNSTATUS_NMIE
+  check_csr mnstatus, MNSTATUS_MNPP|MNSTATUS_NMIE
+  csrw mnstatus, zero
+  check_csr mnstatus, MNSTATUS_NMIE
 
   ############################################################################
   # NMI inside a trap handler
@@ -199,7 +201,7 @@ after_wfi_exc:
   bne  a4, t0, fail
   bne  a5, t0, fail
   # MNRET set NMIE again.
-  check_csr CSR_MNSTATUS, MNSTATUS_MNPP|MNSTATUS_NMIE
+  check_csr mnstatus, MNSTATUS_MNPP|MNSTATUS_NMIE
 
   ############################################################################
   # MPRV and U mode
@@ -233,10 +235,10 @@ umode:
   # The Smrnmi CSRs and MNRET are illegal in U mode.
   la   s1, mnstatus_umode
 mnstatus_umode:
-  csrr t0, CSR_MNSTATUS
+  csrr t0, mnstatus
   la   s1, mnret_umode
 mnret_umode:
-  MNRET
+  mnret
   wfi
 after_wfi_umode:
   # Back in U mode. The handler below continues in M mode.
@@ -295,16 +297,16 @@ after_wfi_loads:
 
 # First NMI, taken from M mode as soon as NMIE is set.
 nmi_first:
-  check_csr CSR_MNCAUSE, MNCAUSE_NMI_EXT
-  check_csr_addr CSR_MNEPC, after_nmie
-  check_csr CSR_MNSTATUS, MNSTATUS_MNPP
+  check_csr mncause, MNCAUSE_NMI_EXT
+  check_csr_addr mnepc, after_nmie
+  check_csr mnstatus, MNSTATUS_MNPP
   check_csr CSR_MNVAL, 0
   j    nmi_return
 
 # NMI that interrupts exc_with_nmi.
 nmi_in_trap:
-  check_csr_addr CSR_MNEPC, after_wfi_trap
-  check_csr CSR_MNSTATUS, MNSTATUS_MNPP
+  check_csr_addr mnepc, after_wfi_trap
+  check_csr mnstatus, MNSTATUS_MNPP
   j    nmi_return
 
 # NMI whose handler takes an exception.
@@ -312,15 +314,15 @@ nmi_with_exc:
 illegal_inner:
   ILLEGAL_32
   # Back from the exception: NMIE is still clear and mnepc intact.
-  check_csr CSR_MNSTATUS, MNSTATUS_MNPP
-  check_csr_addr CSR_MNEPC, after_wfi_exc
+  check_csr mnstatus, MNSTATUS_MNPP
+  check_csr_addr mnepc, after_wfi_exc
   addi a4, a4, 1
-  MNRET
+  mnret
 
 # NMI taken from U mode.
 nmi_in_umode:
-  check_csr CSR_MNSTATUS, 0
-  check_csr_addr CSR_MNEPC, after_wfi_umode
+  check_csr mnstatus, 0
+  check_csr_addr mnepc, after_wfi_umode
   # MPRV is ignored while NMIE is clear, so the load that faulted above works.
   set_exc_handler fail
   li   t0, MSTATUS_MPRV
@@ -335,13 +337,13 @@ nmi_in_umode:
 
 #ifdef INTERNAL_NMI
 nmi_internal:
-  check_csr CSR_MNCAUSE, MNCAUSE_NMI_INT
+  check_csr mncause, MNCAUSE_NMI_INT
   csrr t0, CSR_MNVAL
   bne  t0, s1, fail
   j    nmi_return
 
 nmi_external:
-  check_csr CSR_MNCAUSE, MNCAUSE_NMI_EXT
+  check_csr mncause, MNCAUSE_NMI_EXT
   check_csr CSR_MNVAL, 0
   j    nmi_return
 
@@ -355,8 +357,8 @@ nmi_bad_loads:
 
 # Internal NMI taken right after the MNRET of nmi_bad_loads.
 nmi_after_mnret:
-  check_csr CSR_MNCAUSE, MNCAUSE_NMI_INT
-  check_csr_addr CSR_MNEPC, after_wfi_loads
+  check_csr mncause, MNCAUSE_NMI_INT
+  check_csr_addr mnepc, after_wfi_loads
   csrr t0, CSR_MNVAL
   addi t1, s1, 4
   bne  t0, t1, fail
@@ -365,7 +367,7 @@ nmi_after_mnret:
 
 nmi_return:
   addi a4, a4, 1
-  MNRET
+  mnret
 
 ##############################################################################
 # Exception handlers
@@ -399,7 +401,7 @@ after_wfi_trap:
 exc_in_nmi:
   check_csr mcause, CAUSE_ILLEGAL_INSTRUCTION
   check_csr_addr mepc, illegal_inner
-  check_csr CSR_MNSTATUS, MNSTATUS_MNPP
+  check_csr mnstatus, MNSTATUS_MNPP
   j    exc_return
 
 # Load at the address in s1 that faults as a U-mode access.

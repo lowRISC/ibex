@@ -192,7 +192,7 @@ RVTEST_CODE_BEGIN
   la   t0, irq_vector
   csrw mtvec, t0
   # No interrupt is taken until mnstatus.NMIE is set.
-  csrsi CSR_MNSTATUS, MNSTATUS_NMIE
+  csrsi mnstatus, MNSTATUS_NMIE
   li   t0, MIE_ALL
   csrw mie, t0
   csrsi mstatus, MSTATUS_MIE
@@ -240,7 +240,7 @@ irq_vector:
   .rept 30
   mret
   .endr
-  MNRET
+  mnret
   .option pop
 
 RVTEST_CODE_END
