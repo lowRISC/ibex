@@ -50,7 +50,7 @@ reset_handler:
   la   x2, _stack_start
 
   /* No interrupt is taken until mnstatus.NMIE is set. */
-  csrsi CSR_MNSTATUS, MNSTATUS_NMIE
+  csrsi mnstatus, MNSTATUS_NMIE
 
 _start:
   .global _start
