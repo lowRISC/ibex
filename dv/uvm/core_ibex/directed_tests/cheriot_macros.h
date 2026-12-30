@@ -19,6 +19,7 @@
 #define SCR_MNEPCC     23
 #define SCR_MTCC       28
 #define SCR_MTDC       29
+#define SCR_MSCRATCHC  30
 #define SCR_MEPCC      31
 
 // CSpecialRW, read only (cs1 = x0) and write only (cd = x0)
