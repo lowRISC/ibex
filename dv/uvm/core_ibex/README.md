@@ -33,3 +33,19 @@ To run tests you can make variations of the following command, where you replace
 ```bash
 make --keep-going IBEX_CONFIG=opentitan SIMULATOR=xlm ISS=spike ITERATIONS=1 SEED=1 TEST=$TEST_NAME WAVES=0 COV=0
 ```
+## Optional debug module
+
+The DMI tests use the CHERIoT-capable debug module from
+[OpenTitan](https://github.com/SamuelRiedel/opentitan/tree/ce6c22fbfe06846d2625c30713d435cccc6109c2/hw/vendor/pulp_riscv_dbg).
+Check out that revision and point `PULP_RISCV_DBG_DIR` at its vendor directory.
+Use a separate output directory for this build.
+
+```sh
+export PULP_RISCV_DBG_DIR=/path/to/opentitan/hw/vendor/pulp_riscv_dbg
+IBEX_DM=1 make SIMULATOR=xlm IBEX_CONFIG=opentitan OUT="$PWD/out-dm" \
+  TEST=dm_basic_test,dm_basic_cheriot_test SEED=1 ITERATIONS=3
+```
+
+This build selects only the DMI tests. The host drives the DMI port directly
+and leaves system bus access idle. The programs and host check the results
+because the normal Spike setup has different debug vectors and no DM ROM.

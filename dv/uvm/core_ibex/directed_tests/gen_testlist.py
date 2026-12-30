@@ -546,6 +546,31 @@ def add_configs_and_handwritten_directed_tests():
             -I../../../vendor/riscv-tests/isa/macros/scalar/
             -DSET_PMP_L=1 -DSET_PMP_L_PREV=0 -DPMP_NEXT_L1_R1 -DU_MODE
 
+- test: dm_basic_test
+  desc: >
+    Halt and resume through DMI with a locked PMP entry denying the DM
+    window. Check abstract commands and the return privilege with ECALL.
+  iterations: 1
+  test_srcs: dm_basic_test/dm_basic_test.S
+  config: riscv-tests
+  rtl_test: core_ibex_dm_test
+  rtl_params:
+    PMPEnable: 1
+    PMPGranularity: 0
+  sim_opts: +disable_cosim=1 +disable_spurious_dside_responses=1 +disable_fetch_enable_seq=1
+
+- test: dm_basic_cheriot_test
+  desc: >
+    Exercise abstract commands and check that the hart resumes in M mode
+    after a halt and resume in CHERIoT mode.
+  iterations: 1
+  test_srcs: dm_basic_test/dm_basic_cheriot_test.S
+  config: riscv-tests
+  rtl_test: core_ibex_dm_test
+  rtl_params:
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1 +disable_fetch_enable_seq=1
+
 - test: pmp_mseccfg_test_rlb0_l0_1_next_l1_w1_u1
   desc: >
     mseccfg test
