@@ -134,7 +134,7 @@ def _main() -> int:
                 r" +define+DEBUG_MODE_HALT_ADDR=8000_0000 " + \
                 r" +define+DEBUG_MODE_EXCEPTION_ADDR=8000_0008 ",
             'dir_shared_cov': (md.dir_shared_cov if md.cov else ''),
-            'xlm_cov_cfg_file': f"{md.ot_xcelium_cov_scripts}/cover.ccf",
+            'xlm_cov_cfg_file': md.ibex_root/'dv'/'uvm'/'cover.ccf',
             'dut_cov_rtl_path': md.dut_cov_rtl_path
         }
         subst_vars_dict.update(iss_cc_subst_vars_dict)

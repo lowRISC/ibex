@@ -43,6 +43,10 @@
       name: fusesoc_cores_root_dirs
       value: ["--cores-root {proj_root}"]
     }
+    {
+      name: default_xcelium_cov_cfg_file
+      value: "{proj_root}/dv/uvm/cover.ccf"
+    }
     // Add the bench's own coverage config to the common ones. The first two files must stay in
     // sync with default_vcs_cov_cfg_file in vendor/lowrisc_ip/dv/tools/dvsim/common_sim_cfg.hjson.
     {
