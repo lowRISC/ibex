@@ -395,7 +395,16 @@ module ibex_top import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
                                 irq_pending_buf, irq_nm_buf};
   end
 
-  assign core_sleep_o = ~clock_en;
+  // Report sleep only after the busy register has sampled the core state.
+  logic sleep_status_valid_q;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      sleep_status_valid_q <= 1'b0;
+    end else begin
+      sleep_status_valid_q <= 1'b1;
+    end
+  end
+  assign core_sleep_o = sleep_status_valid_q & ~clock_en;
 
   prim_clock_gating core_clock_gate_i (
     .clk_i    (clk_i),
