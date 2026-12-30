@@ -19,6 +19,22 @@ module core_ibex_tb_top;
   ibex_mem_intf  data_mem_vif(.clk(clk));
   ibex_mem_intf  instr_mem_vif(.clk(clk));
 
+  // Lockstep outputs of ibex_top, checked below
+  typedef struct packed {
+    logic        data_req;
+    logic        data_we;
+    logic [3:0]  data_be;
+    logic [31:0] data_addr;
+    logic [31:0] data_wdata;
+    logic [6:0]  data_wdata_intg;
+    logic        instr_req;
+    logic [31:0] instr_addr;
+    logic        revbm_req;
+    logic [31:0] revbm_addr;
+  } bus_out_t;
+  ibex_pkg::ibex_mubi_t lockstep_cmp_en;
+  bus_out_t             shadow_out;
+
 
   // DUT probe interface
   core_ibex_dut_probe_if dut_if(.clk(clk));
@@ -96,6 +112,32 @@ module core_ibex_tb_top;
     cheriot_enable = enable ? ibex_pkg::IbexMuBiOn : ibex_pkg::IbexMuBiOff;
   end
 
+  // Drive test_en_i in +test_en_pct percent of cycles (default 10) so the clock gates' test-enable
+  // term is exercised. It changes at the falling edge, when the generic gate's latch is
+  // transparent. It also selects the lockstep shadow core's reset, so it drops at once when reset
+  // is asserted and stays low for TestEnResetHold cycles after reset. It is never driven with a
+  // latch register file, whose write clock gates it would open.
+  localparam int unsigned TestEnResetHold = 100;
+  logic        test_en = 1'b0;
+  int unsigned test_en_pct;
+  int unsigned test_en_hold = TestEnResetHold;
+  initial begin
+    if (!$value$plusargs("test_en_pct=%d", test_en_pct)) test_en_pct = 10;
+    if (test_en_pct > 100) test_en_pct = 100;
+    if (RegFile == ibex_pkg::RegFileLatch) test_en_pct = 0;
+  end
+  always @(negedge clk or negedge rst_n) begin
+    if (rst_n !== 1'b1) begin
+      test_en_hold <= TestEnResetHold;
+      test_en      <= 1'b0;
+    end else if (test_en_hold != 0) begin
+      test_en_hold <= test_en_hold - 1;
+      test_en      <= 1'b0;
+    end else if (test_en_pct != 0) begin
+      test_en      <= $urandom_range(99) < test_en_pct;
+    end
+  end
+
   // Scrambling interface instantiation
   logic [ibex_pkg::SCRAMBLE_KEY_W-1:0]   scramble_key;
   logic [ibex_pkg::SCRAMBLE_NONCE_W-1:0] scramble_nonce;
@@ -142,7 +184,7 @@ module core_ibex_tb_top;
     .clk_i                     (clk                        ),
     .rst_ni                    (rst_n                      ),
 
-    .test_en_i                 (1'b0                       ),
+    .test_en_i                 (test_en                    ),
     .scan_rst_ni               (1'b1                       ),
     .ram_cfg_icache_tag_i      ('{default: prim_ram_1p_pkg::RAM_1P_CFG_REQ_DEFAULT}),
     .ram_cfg_icache_tag_o      (                           ),
@@ -209,22 +251,74 @@ module core_ibex_tb_top;
     .alert_major_bus_o         (dut_if.alert_major_bus     ),
     .core_sleep_o              (dut_if.core_sleep          ),
 
-    .lockstep_cmp_en_o         (                           ),
-    .data_req_shadow_o         (                           ),
-    .data_we_shadow_o          (                           ),
-    .data_be_shadow_o          (                           ),
-    .data_addr_shadow_o        (                           ),
-    .data_wdata_shadow_o       (                           ),
-    .data_wdata_intg_shadow_o  (                           ),
+    .lockstep_cmp_en_o         (lockstep_cmp_en            ),
+    .data_req_shadow_o         (shadow_out.data_req        ),
+    .data_we_shadow_o          (shadow_out.data_we         ),
+    .data_be_shadow_o          (shadow_out.data_be         ),
+    .data_addr_shadow_o        (shadow_out.data_addr       ),
+    .data_wdata_shadow_o       (shadow_out.data_wdata      ),
+    .data_wdata_intg_shadow_o  (shadow_out.data_wdata_intg ),
 
-    .instr_req_shadow_o        (                           ),
-    .instr_addr_shadow_o       (                           ),
+    .instr_req_shadow_o        (shadow_out.instr_req       ),
+    .instr_addr_shadow_o       (shadow_out.instr_addr      ),
 
-    .trvk_revbm_req_shadow_o   (                           ),
-    .trvk_revbm_addr_shadow_o  (                           )
+    .trvk_revbm_req_shadow_o   (shadow_out.revbm_req       ),
+    .trvk_revbm_addr_shadow_o  (shadow_out.revbm_addr      )
   );
 
   `define IBEX_RF_PATH core_ibex_tb_top.dut.u_ibex_top.gen_regfile_ff.register_file_i
+
+  // lockstep_cmp_en_o is a valid ibex_mubi_t, and Off without SecureIbex. With SecureIbex, it is
+  // On from LockstepOffset + 1 core clock edges after reset, and the shadow bus outputs then repeat
+  // the main ones LockstepOffset core clock edges later. The core clock stops while it sleeps,
+  // unless test_en_i holds its clock gate open.
+  `ASSERT(LockstepCmpEnValid,
+    lockstep_cmp_en inside {ibex_pkg::IbexMuBiOn, ibex_pkg::IbexMuBiOff}, clk, !rst_n)
+  if (SecureIbex) begin : g_shadow_out_chk
+    bus_out_t    main_out;
+    bus_out_t    main_out_q [LockstepOffset];
+    int unsigned core_edges;
+    assign main_out = '{data_req:        dut.data_req_o,
+                        data_we:         dut.data_we_o,
+                        data_be:         dut.data_be_o,
+                        data_addr:       dut.data_addr_o,
+                        data_wdata:      dut.data_wdata_o,
+                        data_wdata_intg: dut.data_wdata_intg_o,
+                        instr_req:       dut.instr_req_o,
+                        instr_addr:      dut.instr_addr_o,
+                        revbm_req:       dut.trvk_revbm_req_o,
+                        revbm_addr:      dut.trvk_revbm_addr_o};
+    always_ff @(posedge clk or negedge rst_n) begin
+      if (!rst_n) begin
+        main_out_q <= '{default: '0};
+        core_edges <= 0;
+      end else if (!dut_if.core_sleep || test_en) begin
+        main_out_q[0] <= main_out;
+        for (int i = 1; i < LockstepOffset; i++) main_out_q[i] <= main_out_q[i-1];
+        if (core_edges <= LockstepOffset) core_edges <= core_edges + 1;
+      end
+    end
+    // The requests always match; the rest only while its request is raised.
+    function automatic bit shadow_matches(bus_out_t s, bus_out_t m);
+      return s.data_req === m.data_req && s.instr_req === m.instr_req &&
+             s.revbm_req === m.revbm_req &&
+             (!s.data_req ||
+              {s.data_we, s.data_be, s.data_addr, s.data_wdata, s.data_wdata_intg} ===
+              {m.data_we, m.data_be, m.data_addr, m.data_wdata, m.data_wdata_intg}) &&
+             (!s.instr_req || s.instr_addr === m.instr_addr) &&
+             (!s.revbm_req || s.revbm_addr === m.revbm_addr);
+    endfunction
+    `ASSERT(LockstepCmpEnOnAfterReset,
+      core_edges > LockstepOffset |-> lockstep_cmp_en == ibex_pkg::IbexMuBiOn, clk, !rst_n)
+    `ASSERT(ShadowOutReplicatesMain, lockstep_cmp_en == ibex_pkg::IbexMuBiOn |->
+      shadow_matches(shadow_out, main_out_q[LockstepOffset-1]), clk, !rst_n)
+    // Fault-injection tests turn this off together with the alert check.
+    `DV_ASSERT_CTRL("tb_no_alerts_triggered",
+      core_ibex_tb_top.g_shadow_out_chk.ShadowOutReplicatesMain)
+    `COVER(LockstepCmpEnOn, lockstep_cmp_en == ibex_pkg::IbexMuBiOn, clk, !rst_n)
+  end else begin : g_no_lockstep_chk
+    `ASSERT(LockstepCmpEnOff, lockstep_cmp_en == ibex_pkg::IbexMuBiOff, clk, !rst_n)
+  end
 
   // We should never see any alerts triggered in normal testing
   `ASSERT(NoAlertsTriggered,
