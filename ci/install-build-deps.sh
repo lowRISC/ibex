@@ -23,6 +23,7 @@ fi
 
 if [ -z "$GITHUB_ACTIONS" ]; then
   GITHUB_PATH=/dev/null
+  GITHUB_ENV=/dev/null
 fi
 
 # Use non-default mirror for Ubuntu packages, because the default mirror currently have problems.
@@ -105,3 +106,6 @@ curl -Ls -o build/toolchain/rv32-toolchain.tar.xz "$TOOLCHAIN_URL"
 $SUDO_CMD mkdir -p /tools/riscv && $SUDO_CMD chmod 777 /tools/riscv
 $SUDO_CMD tar -C /tools/riscv -xf build/toolchain/rv32-toolchain.tar.xz --strip-components=1
 echo "/tools/riscv/bin" >> $GITHUB_PATH
+echo "RISCV_TOOLCHAIN=/tools/riscv" >> $GITHUB_ENV
+echo "RISCV_GCC=/tools/riscv/bin/riscv32-unknown-elf-clang" >> $GITHUB_ENV
+echo "RISCV_OBJCOPY=/tools/riscv/bin/riscv32-unknown-elf-objcopy" >> $GITHUB_ENV

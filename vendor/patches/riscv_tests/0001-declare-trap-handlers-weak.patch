@@ -1,0 +1,237 @@
+Backport of riscv-software-src/riscv-tests#676 (fbf2e99), limited to the
+files that exist at the vendored revision. Drop it on the next update.
+
+diff --git a/isa/rv32mi/shamt.S b/isa/rv32mi/shamt.S
+index 89a07ee3..f8c81251 100644
+--- a/isa/rv32mi/shamt.S
++++ b/isa/rv32mi/shamt.S
+@@ -22,7 +22,7 @@ RVTEST_CODE_BEGIN
+   TEST_PASSFAIL
+ 
+ .align 2
+-.global mtvec_handler
++.weak mtvec_handler
+ mtvec_handler:
+   # Trapping on test 3 is good.
+   li t0, 3
+diff --git a/isa/rv64mi/breakpoint.S b/isa/rv64mi/breakpoint.S
+index 252a696e..f3218ef4 100644
+--- a/isa/rv64mi/breakpoint.S
++++ b/isa/rv64mi/breakpoint.S
+@@ -101,7 +101,7 @@ RVTEST_CODE_BEGIN
+   TEST_PASSFAIL
+ 
+   .align 2
+-  .global mtvec_handler
++  .weak mtvec_handler
+ mtvec_handler:
+   # Only even-numbered tests should trap.
+   andi t0, TESTNUM, 1
+diff --git a/isa/rv64mi/illegal.S b/isa/rv64mi/illegal.S
+index fb6643bd..bcd16d0a 100644
+--- a/isa/rv64mi/illegal.S
++++ b/isa/rv64mi/illegal.S
+@@ -130,7 +130,7 @@ skip_bare_s:
+   TEST_PASSFAIL
+ 
+   .align 8
+-  .global mtvec_handler
++  .weak mtvec_handler
+ mtvec_handler:
+   j synchronous_exception
+   j msip
+diff --git a/isa/rv64mi/ld-misaligned.S b/isa/rv64mi/ld-misaligned.S
+index fb210ad2..5c5c7236 100644
+--- a/isa/rv64mi/ld-misaligned.S
++++ b/isa/rv64mi/ld-misaligned.S
+@@ -27,7 +27,7 @@ RVTEST_CODE_BEGIN
+   TEST_PASSFAIL
+ 
+   .align 2
+-  .global mtvec_handler
++  .weak mtvec_handler
+ mtvec_handler:
+   MISALIGNED_LOAD_HANDLER
+ 
+diff --git a/isa/rv64mi/lh-misaligned.S b/isa/rv64mi/lh-misaligned.S
+index c21551d7..1f8b56d3 100644
+--- a/isa/rv64mi/lh-misaligned.S
++++ b/isa/rv64mi/lh-misaligned.S
+@@ -21,7 +21,7 @@ RVTEST_CODE_BEGIN
+   TEST_PASSFAIL
+ 
+   .align 2
+-  .global mtvec_handler
++  .weak mtvec_handler
+ mtvec_handler:
+   MISALIGNED_LOAD_HANDLER
+ 
+diff --git a/isa/rv64mi/lw-misaligned.S b/isa/rv64mi/lw-misaligned.S
+index 30290854..83113578 100644
+--- a/isa/rv64mi/lw-misaligned.S
++++ b/isa/rv64mi/lw-misaligned.S
+@@ -23,7 +23,7 @@ RVTEST_CODE_BEGIN
+   TEST_PASSFAIL
+ 
+   .align 2
+-  .global mtvec_handler
++  .weak mtvec_handler
+ mtvec_handler:
+   MISALIGNED_LOAD_HANDLER
+ 
+diff --git a/isa/rv64mi/ma_addr.S b/isa/rv64mi/ma_addr.S
+index f02a1afc..c243f62e 100644
+--- a/isa/rv64mi/ma_addr.S
++++ b/isa/rv64mi/ma_addr.S
+@@ -93,7 +93,7 @@ RVTEST_CODE_BEGIN
+   TEST_PASSFAIL
+ 
+   .align 3
+-  .global mtvec_handler
++  .weak mtvec_handler
+ mtvec_handler:
+   csrr t0, mcause
+   bne t0, s1, fail
+diff --git a/isa/rv64mi/sd-misaligned.S b/isa/rv64mi/sd-misaligned.S
+index 5f5a0b33..72a79890 100644
+--- a/isa/rv64mi/sd-misaligned.S
++++ b/isa/rv64mi/sd-misaligned.S
+@@ -27,7 +27,7 @@ RVTEST_CODE_BEGIN
+   TEST_PASSFAIL
+ 
+   .align 2
+-  .global mtvec_handler
++  .weak mtvec_handler
+ mtvec_handler:
+   MISALIGNED_STORE_HANDLER
+ 
+diff --git a/isa/rv64mi/sh-misaligned.S b/isa/rv64mi/sh-misaligned.S
+index 668c9184..6a5b09d6 100644
+--- a/isa/rv64mi/sh-misaligned.S
++++ b/isa/rv64mi/sh-misaligned.S
+@@ -21,7 +21,7 @@ RVTEST_CODE_BEGIN
+   TEST_PASSFAIL
+ 
+   .align 2
+-  .global mtvec_handler
++  .weak mtvec_handler
+ mtvec_handler:
+   MISALIGNED_STORE_HANDLER
+ 
+diff --git a/isa/rv64mi/sw-misaligned.S b/isa/rv64mi/sw-misaligned.S
+index 8da698b5..73dec7da 100644
+--- a/isa/rv64mi/sw-misaligned.S
++++ b/isa/rv64mi/sw-misaligned.S
+@@ -23,7 +23,7 @@ RVTEST_CODE_BEGIN
+   TEST_PASSFAIL
+ 
+   .align 2
+-  .global mtvec_handler
++  .weak mtvec_handler
+ mtvec_handler:
+   MISALIGNED_STORE_HANDLER
+ 
+diff --git a/isa/rv64mi/zicntr.S b/isa/rv64mi/zicntr.S
+index 0153b611..9f0d0563 100644
+--- a/isa/rv64mi/zicntr.S
++++ b/isa/rv64mi/zicntr.S
+@@ -37,7 +37,7 @@ RVTEST_CODE_BEGIN
+   TEST_PASSFAIL
+ 
+   .align 2
+-  .global mtvec_handler
++  .weak mtvec_handler
+ mtvec_handler:
+   j fail
+ 
+diff --git a/isa/rv64si/csr.S b/isa/rv64si/csr.S
+index b37795ec..1580bb13 100644
+--- a/isa/rv64si/csr.S
++++ b/isa/rv64si/csr.S
+@@ -131,7 +131,7 @@ finish:
+   TEST_PASSFAIL
+ 
+   .align 2
+-  .global stvec_handler
++  .weak stvec_handler
+ stvec_handler:
+   # Trapping on tests 13-15 is good news.
+   li t0, 13
+diff --git a/isa/rv64si/dirty.S b/isa/rv64si/dirty.S
+index 15f31632..e1d5d454 100644
+--- a/isa/rv64si/dirty.S
++++ b/isa/rv64si/dirty.S
+@@ -78,7 +78,7 @@ RVTEST_CODE_BEGIN
+   TEST_PASSFAIL
+ 
+   .align 2
+-  .global mtvec_handler
++  .weak mtvec_handler
+ mtvec_handler:
+   csrr t0, mcause
+   add t0, t0, -CAUSE_STORE_PAGE_FAULT
+diff --git a/isa/rv64si/icache-alias.S b/isa/rv64si/icache-alias.S
+index dbc934e9..ba3acebe 100644
+--- a/isa/rv64si/icache-alias.S
++++ b/isa/rv64si/icache-alias.S
+@@ -108,7 +108,7 @@ RVTEST_CODE_BEGIN
+   TEST_PASSFAIL
+ 
+   .align 2
+-  .global mtvec_handler
++  .weak mtvec_handler
+ mtvec_handler:
+   csrr t0, mcause
+   add t0, t0, -CAUSE_STORE_PAGE_FAULT
+diff --git a/isa/rv64si/ma_fetch.S b/isa/rv64si/ma_fetch.S
+index 255ad482..f51c1dfd 100644
+--- a/isa/rv64si/ma_fetch.S
++++ b/isa/rv64si/ma_fetch.S
+@@ -178,7 +178,7 @@ RVTEST_CODE_BEGIN
+   TEST_PASSFAIL
+ 
+   .align 2
+-  .global stvec_handler
++  .weak stvec_handler
+ stvec_handler:
+   # tests 2, 4, 5, 6, and 8 should trap
+   li a0, 2
+diff --git a/isa/rv64si/sbreak.S b/isa/rv64si/sbreak.S
+index 475bf65f..78c062af 100644
+--- a/isa/rv64si/sbreak.S
++++ b/isa/rv64si/sbreak.S
+@@ -32,7 +32,7 @@ do_break:
+   TEST_PASSFAIL
+ 
+   .align 2
+-  .global stvec_handler
++  .weak stvec_handler
+ stvec_handler:
+   li t1, CAUSE_BREAKPOINT
+   csrr t0, scause
+diff --git a/isa/rv64si/scall.S b/isa/rv64si/scall.S
+index eb6f1e63..2ddea2e7 100644
+--- a/isa/rv64si/scall.S
++++ b/isa/rv64si/scall.S
+@@ -65,7 +65,7 @@ do_scall:
+ # Either way, we'll get the coverage we desire: such a handler must check
+ # both mcause and TESTNUM, just like the following handler.
+   .align 2
+-  .global stvec_handler
++  .weak stvec_handler
+ stvec_handler:
+   csrr t0, scause
+   # Check if CLIC mode
+diff --git a/isa/rv64ssvnapot/napot.S b/isa/rv64ssvnapot/napot.S
+index 92d2b499..c03ee580 100644
+--- a/isa/rv64ssvnapot/napot.S
++++ b/isa/rv64ssvnapot/napot.S
+@@ -151,7 +151,7 @@ RVTEST_CODE_BEGIN
+   TEST_PASSFAIL
+ 
+   .align 2
+-  .global mtvec_handler
++  .weak mtvec_handler
+ mtvec_handler:
+ die:
+   RVTEST_FAIL

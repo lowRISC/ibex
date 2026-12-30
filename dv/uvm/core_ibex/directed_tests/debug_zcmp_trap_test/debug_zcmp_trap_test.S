@@ -30,12 +30,6 @@
 # cm.push stores the highest register first, at sp - 4.
 #define FAULT_ADDR    (STACK_TOP - 4)
 
-# The pinned toolchain has no Zcmp.
-# cm.mva01s s0, s7
-#define ENC_CM_MVA01S 0xac7e
-# cm.push {ra, s0-s11}, -112
-#define ENC_CM_PUSH   0xb8fe
-
 # phase (in .data) tracks the progress:
 #   0 reset code running
 #   1 waiting for the halt request
@@ -103,7 +97,7 @@ nop_fault:
   c.nop
   j    fail
 mva_fault:
-  .2byte ENC_CM_MVA01S
+  cm.mva01s s0, s7
   j    fail
 
   .balign 4
@@ -111,7 +105,7 @@ sw_fault:
   c.sw a1, 0(a0)
   j    fail
 push_fault:
-  .2byte ENC_CM_PUSH
+  cm.push {ra, s0-s11}, -112
   j    fail
 
 done:

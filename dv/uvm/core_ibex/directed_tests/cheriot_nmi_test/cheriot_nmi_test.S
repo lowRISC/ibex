@@ -34,10 +34,14 @@
 # the mstatus or mtval a handler expects.
 
   .option norvc
+# Without C the assembler drops the ct. names of the CHERIoT instructions, so
+# CIncAddrImm is written by its old name cincoffset.
 
 # \cd = executable capability to the label
 .macro code_cap cd, label
-  la   \cd, \label
+1:
+  auipcc \cd, %pcrel_hi(\label)
+  addi \cd, \cd, %pcrel_lo(1b)
   csetaddr \cd, x9, \cd
 .endm
 
@@ -92,7 +96,7 @@
   ccleartag x7, x8
   check_scr \scr, x7, x5
   code_cap x7, nmi_entry
-  cincaddrimm x5, x7, \misalign
+  cincoffset x5, x7, \misalign
   cspecialw \scr, x5
   ccleartag x7, x7
   check_scr \scr, x7, x5
@@ -103,15 +107,15 @@
 
 # Exceptions enter at the boot address, as mtcc keeps the reset value of mtvec.
 exc_entry:
-  jr   x14
+  cjr   x14
 
 nmi_entry:
-  jr   x13
+  cjr   x13
 
   .org 0x80
 _start:
-  cspecialr x8, SCR_MTDC
-  auipc x9, 0
+  cspecialr x8, mtdc
+  auipcc x9, 0
   li   x10, 0
   li   x11, 0
   set_nmi_handler fail
@@ -129,7 +133,7 @@ _start:
 
   # SCR 21 is reserved and the integer mnepc CSR is illegal in CHERIoT mode.
   cspecialr x5, SCR_NMI_RSVD
-  csrr x5, CSR_MNEPC
+  csrr x5, mnepc
   check_counts 0, 2
   set_exc_handler fail
 
@@ -151,20 +155,20 @@ _start:
   # interrupt in.
   csrsi mstatus, MSTATUS_MIE
   csrr x7, mstatus
-  csrsi CSR_MNSTATUS, MNSTATUS_NMIE
+  csrsi mnstatus, MNSTATUS_NMIE
   take_nmi after_wfi_plain
   check_counts 1, 2
   csrr x5, mstatus
   bne  x5, x7, fail
   # MNRET set NMIE again.
-  check_csr CSR_MNSTATUS, MNSTATUS_MNPP|MNSTATUS_NMIE, x5, x7
+  check_csr mnstatus, MNSTATUS_MNPP|MNSTATUS_NMIE, x5, x7
 
   ############################################################################
   # NMI inside a trap handler
   ############################################################################
 
   set_exc_handler exc_with_nmi
-  csrr x5, CSR_MNEPC
+  csrr x5, mnepc
   check_counts 2, 3
 
   ############################################################################
@@ -194,15 +198,15 @@ _start:
   code_cap x5, no_sr
   li   x7, PERMS_NO_SR
   candperm x5, x5, x7
-  jr   x5
+  cjr   x5
 no_sr:
   li   x7, MTVAL_PCC_SR
-  MNRET
+  mnret
   li   x7, MTVAL_MNTCC_SR
   cspecialr x5, SCR_MNTCC
   # c9 still has SR.
   code_cap x5, with_sr
-  jr   x5
+  cjr   x5
 with_sr:
   check_counts 4, 7
 
@@ -234,17 +238,17 @@ nmi_plain:
   csrr x12, mstatus
   bne  x12, x7, fail
 nmi_checks:
-  check_csr CSR_MNCAUSE, MNCAUSE_NMI_EXT, x12, x15
-  check_csr CSR_MNSTATUS, MNSTATUS_MNPP, x12, x15
+  check_csr mncause, MNCAUSE_NMI_EXT, x12, x15
+  check_csr mnstatus, MNSTATUS_MNPP, x12, x15
   # mnepcc is the interrupted PCC.
   check_scr SCR_MNEPCC, x6, x12
 nmi_return:
   addi x10, x10, 1
-  MNRET
+  mnret
 
 # NMI whose handler takes an exception.
 nmi_with_exc:
-  csrr x12, CSR_MNEPC
+  csrr x12, mnepc
   # Back from the exception: NMIE is still clear and mnepcc intact.
   j    nmi_checks
 
@@ -260,7 +264,7 @@ nmi_untag_mnepcc:
 
 # Illegal instruction whose handler takes an NMI.
 exc_with_nmi:
-  cspecialr x3, SCR_MEPCC
+  cspecialr x3, mepcc
   csrr x1, mtval
   csrr x7, mstatus
   take_nmi after_wfi_trap
@@ -269,13 +273,13 @@ exc_with_nmi:
   bne  x2, x7, fail
   csrr x2, mtval
   bne  x2, x1, fail
-  check_scr SCR_MEPCC, x3, x4
+  check_scr mepcc, x3, x4
   j    exc_illegal
 
 # Illegal instruction inside the NMI handler: taken through mtcc with NMIE
 # clear.
 exc_in_nmi:
-  check_csr CSR_MNSTATUS, MNSTATUS_MNPP, x3, x4
+  check_csr mnstatus, MNSTATUS_MNPP, x3, x4
 exc_illegal:
   check_csr mcause, MCAUSE_ILLEGAL, x3, x4
   j    exc_skip
@@ -284,11 +288,11 @@ exc_illegal:
 # this is a regular trap.
 exc_mnepcc_untagged:
   check_cheri_fault
-  check_csr CSR_MNSTATUS, MNSTATUS_MNPP|MNSTATUS_NMIE, x3, x4
+  check_csr mnstatus, MNSTATUS_MNPP|MNSTATUS_NMIE, x3, x4
   ccleartag x4, x6
-  check_scr SCR_MEPCC, x4, x3
+  check_scr mepcc, x4, x3
   # Resume there with a valid capability.
-  cspecialw SCR_MEPCC, x6
+  cspecialw mepcc, x6
   addi x11, x11, 1
   mret
 
@@ -297,12 +301,12 @@ exc_mnepcc_untagged:
 # clear and mnepcc is the interrupted PCC, so MNRET resumes the main code.
 exc_mntcc_untagged:
   check_cheri_fault
-  check_csr CSR_MNSTATUS, MNSTATUS_MNPP, x3, x4
-  check_scr SCR_MEPCC, x5, x3
+  check_csr mnstatus, MNSTATUS_MNPP, x3, x4
+  check_scr mepcc, x5, x3
   check_scr SCR_MNEPCC, x6, x3
   addi x10, x10, 1
   addi x11, x11, 1
-  MNRET
+  mnret
 #endif
 
 # SR violation: skip the instruction.
@@ -311,8 +315,8 @@ exc_no_sr:
 
 # Returns behind the faulting instruction.
 exc_skip:
-  cspecialr x4, SCR_MEPCC
-  cincaddrimm x4, x4, 4
-  cspecialw SCR_MEPCC, x4
+  cspecialr x4, mepcc
+  cincoffset x4, x4, 4
+  cspecialw mepcc, x4
   addi x11, x11, 1
   mret

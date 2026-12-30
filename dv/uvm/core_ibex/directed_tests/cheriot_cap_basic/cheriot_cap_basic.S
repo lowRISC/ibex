@@ -17,7 +17,7 @@ trap_handler:
   .org 0x80
 _start:
   # The root memory capability (reset value of mtdc) is tagged
-  cspecialr x5, SCR_MTDC
+  cspecialr x5, mtdc
   cgettag x6, x5
   li x7, 1
   bne x6, x7, fail
@@ -44,7 +44,7 @@ _start:
   # Stores and loads through the bounded capability, at its base and 4 bytes above
   li x10, 0x5a5a1234
   sw x10, 0(x5)
-  cincaddrimm x11, x5, 4
+  ct.cincaddrimm x11, x5, 4
   cgetaddr x6, x11
   addi x12, x8, 4
   bne x6, x12, fail

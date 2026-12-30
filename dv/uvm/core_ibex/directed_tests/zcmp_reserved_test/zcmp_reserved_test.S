@@ -145,7 +145,7 @@ RVTEST_CODE_BEGIN
   li   s0, 0
   li   s1, 0
   mv   t3, s10
-  .2byte 0xac26                 # cm.mvsa01 s0, s1
+  cm.mvsa01 s0, s1
   bne  t3, s10, fail
   bne  s0, a0, fail
   bne  s1, a1, fail
@@ -157,7 +157,7 @@ RVTEST_CODE_BEGIN
   li   a0, 0
   li   a1, 0
   mv   t3, s10
-  .2byte 0xad6e                 # cm.mva01s s2, s3
+  cm.mva01s s2, s3
   bne  t3, s10, fail
   bne  a0, s2, fail
   bne  a1, s3, fail
@@ -168,12 +168,12 @@ RVTEST_CODE_BEGIN
   la   sp, stack_top
   li   ra, 0x5a5a5a5a
   mv   t3, s10
-  .2byte 0xb842
+  cm.push {ra}, -16
   la   t4, stack_top
   addi t4, t4, -16
   bne  t4, sp, fail
   li   ra, 0
-  .2byte 0xba42
+  cm.pop {ra}, 16
   bne  t3, s10, fail
   la   t4, stack_top
   bne  t4, sp, fail
@@ -192,7 +192,7 @@ RVTEST_CODE_BEGIN
   # Every trap must be an illegal-instruction exception carrying the fetched
   # 16-bit encoding in mtval. Skip the halfword and resume.
   .balign 4
-  .global mtvec_handler
+  .weak mtvec_handler
 mtvec_handler:
   csrr t5, mcause
   li   t6, CAUSE_ILLEGAL_INSTRUCTION

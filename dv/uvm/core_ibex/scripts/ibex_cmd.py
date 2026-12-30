@@ -109,10 +109,24 @@ def get_isas_for_config(cfg: Config) -> Tuple[str, str]:
     if bitmanip_isa is None:
         raise ValueError(f'Unknown RV32B value ({cfg.rv32b}) in config YAML')
 
-    has_bitmanip = cfg.rv32b != 'ibex_pkg::RV32BNone'
-    toolchain_isa = base_isa + ('b' if has_bitmanip else '')
+    zc_mapping = {
+        'ibex_pkg::RV32Zca': [],
+        'ibex_pkg::RV32ZcaZcb': ['Zcb'],
+        'ibex_pkg::RV32ZcaZcmp': ['Zcmp'],
+        'ibex_pkg::RV32ZcaZcbZcmp': ['Zcb', 'Zcmp']
+    }
 
-    return (toolchain_isa, '_'.join([base_isa] + bitmanip_isa))
+    zc_isa = zc_mapping.get(cfg.rv32zc)
+    if zc_isa is None:
+        raise ValueError(f'Unknown RV32ZC value ({cfg.rv32zc}) in config YAML')
+
+    # Clang needs lowercase extension names, and its 'b' is only Zba/Zbb/Zbs.
+    # Zicsr and Zifencei let GNU objdump decode CSR accesses and fence.i.
+    # Every Ibex implements Smrnmi, which the cosim adds by itself.
+    toolchain_isa = '_'.join([base_isa, 'zicsr', 'zifencei'] + bitmanip_isa +
+                             zc_isa + ['smrnmi']).lower()
+
+    return (toolchain_isa, '_'.join([base_isa] + bitmanip_isa + zc_isa))
 
 
 _TestEntry = Dict[str, object]

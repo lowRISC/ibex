@@ -7,8 +7,9 @@ COMMON_DIR := $(shell dirname $(realpath $(lastword $(MAKEFILE_LIST))))
 COMMON_SRCS = $(wildcard $(COMMON_DIR)/*.c)
 INCS := -I$(COMMON_DIR)
 
-# ARCH = rv32im # to disable compressed instructions
-ARCH ?= rv32imc
+# ARCH = rv32im_zicsr_zifencei # to disable compressed instructions
+# ARCH = rv32imc_zicsr_zifencei_zcb_zcmp # for configs with Zcb and Zcmp
+ARCH ?= rv32imc_zicsr_zifencei
 
 ifdef PROGRAM
 PROGRAM_C := $(PROGRAM).c
@@ -19,11 +20,11 @@ SRCS = $(COMMON_SRCS) $(PROGRAM_C) $(EXTRA_SRCS)
 C_SRCS = $(filter %.c, $(SRCS))
 ASM_SRCS = $(filter %.S, $(SRCS))
 
-CC = riscv32-unknown-elf-gcc
+CC = riscv32-unknown-elf-clang
 
-CROSS_COMPILE = $(patsubst %-gcc,%-,$(CC))
+CROSS_COMPILE = $(patsubst %-clang,%-,$(CC))
 OBJCOPY ?= $(CROSS_COMPILE)objcopy
-OBJDUMP ?= $(CROSS_COMPILE)objdump
+OBJDUMP ?= llvm-objdump
 
 LINKER_SCRIPT ?= $(COMMON_DIR)/link.ld
 CRT ?= $(COMMON_DIR)/crt0.S
@@ -50,7 +51,7 @@ disassemble: $(PROGRAM).dis
 endif
 
 %.dis: %.elf
-	$(OBJDUMP) -fhSD $^ > $@
+	$(OBJDUMP) -fhSD --no-print-imm-hex $^ > $@
 
 # Note: this target requires the srecord package to be installed.
 # XXX: This could be replaced by objcopy once

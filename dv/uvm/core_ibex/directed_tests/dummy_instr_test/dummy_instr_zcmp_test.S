@@ -15,7 +15,6 @@
 # under random debug requests or interrupts, whose handlers only return. A
 # restarted cm.popret leaves a wrong sp or returns to a bad address.
 #
-# The encodings are raw halfwords because the pinned toolchain has no Zcmp.
 # Cosim mismatches are not fatal: the cosim does not enable Zcmp.
 
 #include "riscv_test.h"
@@ -92,7 +91,7 @@
   li   s10, 0x5a000000 + \idx
   li   s11, 0x5b000000 + \idx
 
-  .2byte 0xb8f2                 # cm.push {ra, s0-s11}, -64
+  cm.push {ra, s0-s11}, -64
 
   la   t0, stack_top
   addi t0, t0, -64
@@ -129,7 +128,7 @@
   li   s10, 0
   li   s11, 0
 
-  .2byte 0xbaf2                 # cm.pop {ra, s0-s11}, 64
+  cm.pop {ra, s0-s11}, 64
 
   la   t0, stack_top
   bne  t0, sp, fail
@@ -152,7 +151,7 @@
   li   a1, 0xa1a1a1a1
   li   s0, 0
   li   s1, 0
-  .2byte 0xac26                 # cm.mvsa01 s0, s1
+  cm.mvsa01 s0, s1
   bne  s0, a0, fail
   bne  s1, a1, fail
 
@@ -161,7 +160,7 @@
   li   s3, 0x53535353
   li   a0, 0
   li   a1, 0
-  .2byte 0xad6e                 # cm.mva01s s2, s3
+  cm.mva01s s2, s3
   bne  a0, s2, fail
   bne  a1, s3, fail
 
@@ -192,7 +191,7 @@ RVTEST_CODE_BEGIN
   la   t0, irq_vector
   csrw mtvec, t0
   # No interrupt is taken until mnstatus.NMIE is set.
-  csrsi CSR_MNSTATUS, MNSTATUS_NMIE
+  csrsi mnstatus, MNSTATUS_NMIE
   li   t0, MIE_ALL
   csrw mie, t0
   csrsi mstatus, MSTATUS_MIE
@@ -217,16 +216,16 @@ RVTEST_CODE_BEGIN
   # micro-op was dropped.
   .balign 4
 popret_sub:
-  .2byte 0xb842                 # cm.push {ra}, -16
+  cm.push {ra}, -16
   li   a0, 0x55
-  .2byte 0xbe42                 # cm.popret {ra}, 16
+  cm.popret {ra}, 16
   j    fail
 
   .balign 4
 popretz_sub:
-  .2byte 0xb842                 # cm.push {ra}, -16
+  cm.push {ra}, -16
   li   a0, 0x55
-  .2byte 0xbc42                 # cm.popretz {ra}, 16
+  cm.popretz {ra}, 16
   j    fail
 
   # Vectored mtvec: exceptions (none are expected) at the base, interrupt n at
@@ -240,7 +239,7 @@ irq_vector:
   .rept 30
   mret
   .endr
-  MNRET
+  mnret
   .option pop
 
 RVTEST_CODE_END

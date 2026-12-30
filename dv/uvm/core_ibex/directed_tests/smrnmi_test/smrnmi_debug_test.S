@@ -80,7 +80,7 @@ ebreak_pending:
   ebreak
   # The step sets NMIE. The NMI is now enabled, but is only taken once the
   # debug handler has cleared dcsr.step and resumed.
-  csrsi CSR_MNSTATUS, MNSTATUS_NMIE
+  csrsi mnstatus, MNSTATUS_NMIE
 after_nmie:
   .option pop
   li   t0, 1
@@ -93,14 +93,14 @@ after_nmie:
 
 nmi_handler:
   # The step ended before the NMI, so mnepc is the instruction after it.
-  csrr t0, CSR_MNEPC
+  csrr t0, mnepc
   la   t1, after_nmie
   bne  t0, t1, fail
-  csrr t0, CSR_MNCAUSE
+  csrr t0, mncause
   li   t1, 0x8000001f
   bne  t0, t1, fail
   addi a4, a4, 1
-  MNRET
+  mnret
 
 debug_entry:
   addi a5, a5, 1
@@ -137,10 +137,10 @@ debug_step:
   csrr s0, dpc
   la   s1, after_nmie
   bne  s0, s1, fail
-  csrr s0, CSR_MNSTATUS
+  csrr s0, mnstatus
   li   s1, MNSTATUS_NMIE
   bne  s0, s1, fail
-  csrr s0, CSR_MNCAUSE
+  csrr s0, mncause
   bnez s0, fail
   bnez a4, fail
   csrci dcsr, DCSR_STEP

@@ -46,6 +46,8 @@ SECTIONS
         . = ALIGN(4);
         *(.text)
         *(.text.*)
+        /* End on a word boundary, as the vmem image holds whole words. */
+        . = ALIGN(4);
     }  > ram
 
     .rodata : {
@@ -55,6 +57,7 @@ SECTIONS
         *(.srodata.*)
         *(.rodata);
         *(.rodata.*)
+        . = ALIGN(4);
     } > ram
 
     .data : {
@@ -64,6 +67,7 @@ SECTIONS
         *(.sdata.*)
         *(.data);
         *(.data.*)
+        . = ALIGN(4);
     } > ram
 
     .bss :
