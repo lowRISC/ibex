@@ -39,6 +39,9 @@ class ibex_mem_intf_response_agent_cfg extends uvm_object;
   // CONTROL_KNOB : enable/disable to generation of bad integrity upon uninit accesses
   bit enable_bad_intg_on_uninit_access = 0;
 
+  // Nonzero: every access to this word gets a bus error (set at run time by +err_on_write)
+  bit [31:0] err_addr = '0;
+
   int unsigned spurious_response_delay_min = 0;
   int unsigned spurious_response_delay_max = 100;
 
