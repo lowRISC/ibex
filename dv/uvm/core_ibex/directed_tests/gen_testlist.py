@@ -171,6 +171,40 @@ def add_configs_and_handwritten_directed_tests():
     RV32ZC: ["ibex_pkg::RV32ZcaZcmp", "ibex_pkg::RV32ZcaZcbZcmp"]
   sim_opts: +disable_cosim=1
 
+- test: pmp_region_mml0_test
+  desc: >
+    With mseccfg.MML = 0, makes each of the 16 PMP entries the
+    highest-priority match on its own 8-byte chunk, for each of the 12
+    legal permission values, with TOR, NA4 and NAPOT. Each entry gets an M-
+    and a U-mode fetch, load and store: 1152 accesses, each checked as
+    allowed or faulting (mcause, mtval, mepc) against the privileged
+    specification. Also checks every NAPOT size and the legalisation of a
+    reserved pmpcfg value on every entry.
+  iterations: 1
+  test_srcs: pmp_region_test/pmp_region_mml0_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    PMPNumRegions: 16
+    PMPGranularity: 0
+  timeout_s: 2400
+
+- test: pmp_region_mml1_test
+  desc: >
+    As pmp_region_mml0_test with mseccfg.MML = 1, for the 16 MML permission
+    values (Smepmp 1.0 Table 2): 1536 accesses, each checked. The program
+    runs from a locked M-mode read/execute entry, NAPOT in entry 15 while
+    entries 0 to 14 are probed, then TOR in entry 1 while entry 15 is
+    probed.
+  iterations: 1
+  test_srcs: pmp_region_test/pmp_region_mml1_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    PMPNumRegions: 16
+    PMPGranularity: 0
+  timeout_s: 2400
+
 - test: cheriot_cap_basic
   desc: >
     Runs in CHERIoT mode from reset. Derives a 16-byte capability from the
