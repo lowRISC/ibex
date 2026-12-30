@@ -645,6 +645,21 @@ def add_configs_and_handwritten_directed_tests():
   iterations: 1
   test_srcs: pmp_misaligned_store_test/pmp_misaligned_store_test.S
   config: riscv-tests
+
+- test: pmp_empty_tor_test
+  desc: >
+    Checks that a locked PMP TOR entry whose top is not above its bottom
+    matches nothing, for each of the 16 entries, and that a non-empty one is
+    enforced in M-mode. Also checks a fetch fault at pc 0 and a trap vector
+    at address 0.
+  iterations: 1
+  test_srcs: pmp_empty_tor_test/pmp_empty_tor_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    PMPNumRegions: 16
+    PMPGranularity: 0
+  sim_opts: +enable_bad_intg_on_uninit_access=0
 '''
     testlist_string += available_directed_tests
     with open('directed_testlist.yaml', "a") as f:
