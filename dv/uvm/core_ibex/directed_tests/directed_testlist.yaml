@@ -204,6 +204,18 @@
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
             +enable_irq_nmi_seq=1 +expect_cheriot_fatal_err=1
 
+- test: cheriot_disabled
+  desc: >
+    With CHERIoT disabled, CGetAddr and AUICGP must both trap as illegal
+    instructions without writing their destinations.
+  iterations: 1
+  test_srcs: cheriot_cap_basic/cheriot_disabled.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=0 +disable_spurious_dside_responses=1
+
 - test: dummy_instr_minstret_test
   desc: >
     Dummy instructions must not be counted in minstret: the minstret delta

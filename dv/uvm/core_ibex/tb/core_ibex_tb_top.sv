@@ -88,8 +88,19 @@ module core_ibex_tb_top;
   // +cheriot_enable=1 runs the core in CHERIoT mode from reset (CHERIoT builds only)
   ibex_pkg::ibex_mubi_t cheriot_enable;
   initial begin
-    int unsigned enable = 0;
-    void'($value$plusargs("cheriot_enable=%d", enable));
+    uvm_cmdline_processor cmdline;
+    string values[$];
+    bit enable;
+    cmdline = uvm_cmdline_processor::get_inst();
+    if (cmdline.get_arg_values("+cheriot_enable=", values) > 1) begin
+      `uvm_fatal("core_ibex_tb_top", "Multiple +cheriot_enable arguments")
+    end
+    if (values.size() != 0) begin
+      if (values[0] != "0" && values[0] != "1") begin
+        `uvm_fatal("core_ibex_tb_top", $sformatf("+cheriot_enable=%s: must be 0 or 1", values[0]))
+      end
+      enable = values[0] == "1";
+    end
     if (enable && BaseIsa != ibex_pkg::BaseIsaRV32IorCHERIoT) begin
       `uvm_fatal("core_ibex_tb_top", "+cheriot_enable=1 needs BaseIsa = BaseIsaRV32IorCHERIoT")
     end
