@@ -138,7 +138,7 @@ Ibex SEC_CM Test Mapping
 
 The :ref:`security features Ibex implements <security>` are given specific security countermeasure names in OpenTitan (see 'Security Countermeasures' in the `Comportability Definition and Specification <https://opentitan.org/book/doc/contributing/hw/comportability/index.html#security-countermeasures>`_ documentation section).
 Each countermeasure has a test that exercises it.
-The mapping between countermeasures and tests is given below
+The mapping between countermeasures and tests is given below.
 
 +--------------------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
 | Security Countermeasure        | Test                                                                                                                                                                                                                                                                                                       |
