@@ -861,15 +861,18 @@
     Randomize mstatus.mprv.
   iterations: 50
   gen_test: riscv_rand_instr_test
+  # Region 15 covers the status address. The regions before it end well after the program.
   gen_opts: >
     +instr_cnt=6000
     +set_mstatus_mprv=1
-    +pmp_max_offset=00024000
+    +pmp_max_offset=00080000
+    +pmp_region_15=A:NAPOT,ADDR:8ffffff8
     +enable_write_pmp_csr=1
     +mseccfg=MML:0,MMWP:0,RLB:0
   rtl_test: core_ibex_base_test
   rtl_params:
     PMPEnable: 1
+    PMPNumRegions: 16
   timeout_s: 300
 
 - test: riscv_pmp_disable_all_regions_test
@@ -913,16 +916,19 @@
     Insert streams of memory instructions that access addresses out of PMP boundaries.
   iterations: 50
   gen_test: riscv_rand_instr_test
+  # Region 15 covers the status address. The regions before it end well after the program.
   gen_opts: >
     +instr_cnt=6000
     +set_mstatus_mprv=1
-    +pmp_max_offset=00024000
+    +pmp_max_offset=00080000
+    +pmp_region_15=A:NAPOT,ADDR:8ffffff8
     +enable_write_pmp_csr=1
     +directed_instr_0=riscv_load_store_rand_addr_instr_stream,50
     +mseccfg=MML:0,MMWP:0,RLB:0
   rtl_test: core_ibex_base_test
   rtl_params:
     PMPEnable: 1
+    PMPNumRegions: 16
   sim_opts: >
     +is_double_fault_detected_fatal=0
     +enable_bad_intg_on_uninit_access=0
@@ -995,6 +1001,7 @@
     executing data. Randomize mstatus.mprv.
   iterations: 20
   gen_test: riscv_rand_instr_test
+  # Region 15 covers the status address.
   gen_opts: >
     +instr_cnt=6000
     +set_mstatus_mprv=1
@@ -1014,12 +1021,13 @@
     +pmp_region_12=L:0,X:1,W:1,R:0
     +pmp_region_13=L:0,X:1,W:1,R:0
     +pmp_region_14=L:0,X:1,W:1,R:0
-    +pmp_region_15=L:0,X:1,W:1,R:0
+    +pmp_region_15=L:0,A:NAPOT,X:1,W:1,R:0,ADDR:8ffffff8
     +enable_write_pmp_csr=1
     +mseccfg=MML:1,MMWP:0,RLB:0
   rtl_test: core_ibex_base_test
   rtl_params:
     PMPEnable: 1
+    PMPNumRegions: 16
   timeout_s: 300
 
 - test: riscv_epmp_mml_execute_only_test
@@ -1122,10 +1130,11 @@
     trying to change locked entries. Randomize mstatus.mprv.
   iterations: 20
   gen_test: riscv_rand_instr_test
+  # Region 15 covers the status address. The regions before it end well after the program.
   gen_opts: >
     +instr_cnt=6000
     +set_mstatus_mprv=1
-    +pmp_max_offset=00024000
+    +pmp_max_offset=00080000
     +pmp_region_0=L:1,X:1,W:1,R:1
     +pmp_region_1=L:1,X:1,W:1,R:1
     +pmp_region_2=L:1,X:1,W:1,R:1
@@ -1141,12 +1150,13 @@
     +pmp_region_12=L:1,X:1,W:1,R:1
     +pmp_region_13=L:1,X:1,W:1,R:1
     +pmp_region_14=L:1,X:1,W:1,R:1
-    +pmp_region_15=L:1,X:1,W:1,R:1
+    +pmp_region_15=L:1,A:NAPOT,X:1,W:1,R:1,ADDR:8ffffff8
     +enable_write_pmp_csr=1
     +mseccfg=MML:0,MMWP:0,RLB:1
   rtl_test: core_ibex_base_test
   rtl_params:
     PMPEnable: 1
+    PMPNumRegions: 16
   timeout_s: 300
 
 # Ibex implements only the ratified v1.00 Zba/Zbb/Zbc/Zbs extensions plus the
