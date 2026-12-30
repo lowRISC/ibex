@@ -76,7 +76,8 @@ $(comp-results): $(TESTS-DIR)/%/trr.yaml: \
 # to allow the final collect_results.py step to run where COV == 0 (as it needs
 # to declare coverage as a dependency to ensure it gets run after coverage merge
 # when COV == 1).
-$(METADATA-DIR)/fcov.stamp: $(comp-results) \
+# The riscv-dv coverage build includes the generated riscv_core_setting.sv.
+$(METADATA-DIR)/fcov.stamp: $(comp-results) $(CORE-CONFIG-STAMP) \
   scripts/get_fcov.py
 ifeq ($(COV), 1)
 	@echo Generating RISCV_DV functional coverage
