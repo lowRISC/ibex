@@ -151,6 +151,21 @@
     RV32ZC: ["ibex_pkg::RV32ZcaZcmp", "ibex_pkg::RV32ZcaZcbZcmp"]
   sim_opts: +disable_cosim=1
 
+- test: zcmp_mv_test
+  desc: >
+    cm.mvsa01 with every pair of distinct s-register specifiers and
+    cm.mva01s with every pair, some right after a load of the first
+    move's source and one pair back to back. The program checks a0, a1
+    and s0-s7 by value against the Zc specification. The cosim is off
+    because it does not enable Zcmp.
+  iterations: 1
+  test_srcs: zcmp_mv_test/zcmp_mv_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    RV32ZC: ["ibex_pkg::RV32ZcaZcmp", "ibex_pkg::RV32ZcaZcbZcmp"]
+  sim_opts: +disable_cosim=1
+
 - test: cheriot_cap_basic
   desc: >
     Runs in CHERIoT mode from reset. Derives a 16-byte capability from the
