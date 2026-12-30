@@ -97,6 +97,28 @@ def add_configs_and_handwritten_directed_tests():
   test_srcs: mcounteren_test/mcounteren_lock_test.S
   config: riscv-tests
 
+- test: mhartid_test
+  desc: >
+    mhartid reads the value on hart_id_i (0 by default), and a write to it
+    raises an illegal-instruction exception and leaves it unchanged.
+  iterations: 1
+  test_srcs: mhartid_test/mhartid_test.S
+  config: riscv-tests
+
+- test: mhartid_ones_test
+  desc: >
+    As mhartid_test with hart_id_i = 0xFFFFFFFF. The co-simulation is off,
+    as Spike's mhartid is always 0.
+  iterations: 1
+  test_srcs: mhartid_test/mhartid_test.S
+  config: riscv-tests
+  gcc_opts: -static -mcmodel=medany -fvisibility=hidden -nostdlib -nostartfiles
+            -I../../../vendor/riscv-test-env/
+            -I../../../vendor/riscv-test-env/p/
+            -I../../../vendor/riscv-tests/isa/macros/scalar/
+            -DEXPECTED_HART_ID=0xFFFFFFFF
+  sim_opts: +hart_id=FFFFFFFF +disable_cosim=1
+
 - test: debug_trigger_cause_test
   desc: >
     An ebreak, a single step or a halt request from WFI enters debug mode

@@ -96,6 +96,10 @@ module core_ibex_tb_top;
     cheriot_enable = enable ? ibex_pkg::IbexMuBiOn : ibex_pkg::IbexMuBiOff;
   end
 
+  // +hart_id=<1 to 8 hex digits> sets the value on hart_id_i, default 0.
+  logic [31:0] hart_id = 32'b0;
+  initial void'($value$plusargs("hart_id=%h", hart_id));
+
   // Scrambling interface instantiation
   logic [ibex_pkg::SCRAMBLE_KEY_W-1:0]   scramble_key;
   logic [ibex_pkg::SCRAMBLE_NONCE_W-1:0] scramble_nonce;
@@ -149,7 +153,7 @@ module core_ibex_tb_top;
     .ram_cfg_icache_data_i     ('{default: prim_ram_1p_pkg::RAM_1P_CFG_REQ_DEFAULT}),
     .ram_cfg_icache_data_o     (                           ),
 
-    .hart_id_i                 (32'b0                      ),
+    .hart_id_i                 (hart_id                    ),
     .boot_addr_i               (BootAddr                   ),
     .trvk_heap_base_addr_i     (32'b0                      ),
 
