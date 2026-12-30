@@ -112,6 +112,7 @@ class riscv_jump_instr extends riscv_directed_instr_stream;
   string               target_program_label;
   int                  idx;
   bit                  use_jalr;
+  bit                  is_debug_program;
 
   constraint instr_c {
     !(gpr inside {cfg.reserved_regs, ZERO});
@@ -158,7 +159,7 @@ class riscv_jump_instr extends riscv_directed_instr_stream;
     // Generate some random instructions to mix with jump instructions
     reserved_rd = {gpr};
     initialize_instr_list(mixed_instr_cnt);
-    gen_instr(1'b1);
+    gen_instr(1'b1, .is_debug_program(is_debug_program));
     if (jump.instr_name inside {JALR, C_JALR}) begin
       // JALR is expected to set lsb to 0
       int offset = $urandom_range(0, 1);
@@ -303,10 +304,11 @@ class riscv_push_stack_instr extends riscv_rand_instr_stream;
     initialize_instr_list(num_of_redudant_instr);
   endfunction
 
-  virtual function void gen_push_stack_instr(int stack_len, bit allow_branch = 1);
+  virtual function void gen_push_stack_instr(int stack_len, bit allow_branch = 1,
+                                             bit is_debug_program = 1'b0);
     this.stack_len = stack_len;
     init();
-    gen_instr(1'b1);
+    gen_instr(1'b1, .is_debug_program(is_debug_program));
     push_stack_instr = new[num_of_reg_to_save+1];
     foreach(push_stack_instr[i]) begin
       push_stack_instr[i] = riscv_instr::type_id::
@@ -380,11 +382,12 @@ class riscv_pop_stack_instr extends riscv_rand_instr_stream;
     initialize_instr_list(num_of_redudant_instr);
   endfunction
 
-  virtual function void gen_pop_stack_instr(int stack_len, riscv_reg_t saved_regs[]);
+  virtual function void gen_pop_stack_instr(int stack_len, riscv_reg_t saved_regs[],
+                                            bit is_debug_program = 1'b0);
     this.stack_len = stack_len;
     this.saved_regs = saved_regs;
     init();
-    gen_instr(1'b1);
+    gen_instr(1'b1, .is_debug_program(is_debug_program));
     pop_stack_instr = new[num_of_reg_to_save+1];
     foreach(pop_stack_instr[i]) begin
       pop_stack_instr[i] = riscv_instr::type_id::

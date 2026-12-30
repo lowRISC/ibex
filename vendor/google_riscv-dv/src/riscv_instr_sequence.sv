@@ -100,7 +100,8 @@ class riscv_instr_sequence extends uvm_sequence;
       "Cannot randomize program_stack_len")
     instr_stack_enter.cfg = cfg;
     instr_stack_enter.push_start_label = {label_name, "_stack_p"};
-    instr_stack_enter.gen_push_stack_instr(program_stack_len, .allow_branch(allow_branch));
+    instr_stack_enter.gen_push_stack_instr(program_stack_len, .allow_branch(allow_branch),
+                                           .is_debug_program(is_debug_program));
     instr_stream.instr_list = {instr_stack_enter.instr_list, instr_stream.instr_list};
   endfunction
 
@@ -109,7 +110,8 @@ class riscv_instr_sequence extends uvm_sequence;
   function void gen_stack_exit_instr();
     instr_stack_exit.cfg = cfg;
     instr_stack_exit.gen_pop_stack_instr(
-                     program_stack_len, instr_stack_enter.saved_regs);
+                     program_stack_len, instr_stack_enter.saved_regs,
+                     .is_debug_program(is_debug_program));
     instr_stream.instr_list = {instr_stream.instr_list, instr_stack_exit.instr_list};
   endfunction
 
@@ -243,6 +245,7 @@ class riscv_instr_sequence extends uvm_sequence;
     jump_instr.label = label_name;
     jump_instr.idx = idx;
     jump_instr.use_jalr = is_main_program;
+    jump_instr.is_debug_program = is_debug_program;
     `DV_CHECK_RANDOMIZE_FATAL(jump_instr)
     instr_stream.insert_instr_stream(jump_instr.instr_list);
     `uvm_info(get_full_name(), $sformatf("%0s -> %0s...done",
