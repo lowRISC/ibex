@@ -124,6 +124,7 @@ module ibex_load_store_unit import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   ls_fsm_e      ls_fsm_cs, ls_fsm_ns;
 
   cap_rx_fsm_t  cap_rx_fsm_q, cap_rx_fsm_d;
+  logic         cap_rvalid;
 
   logic         cap_lsw_err_q;
   logic [31:0]  cap_lsw_data_q;
@@ -601,10 +602,10 @@ module ibex_load_store_unit import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
           addr_incr_req_o = 1'b1;
           data_req_o      = 1'b1;
           // The first word may arrive before the second grant
-          if (data_rvalid_i) begin
+          if (cap_rvalid) begin
             lsu_intg_err_d = data_intg_err;
           end
-          if (data_gnt_i && (data_rvalid_i || (cap_rx_fsm_q == CRX_WAIT_RESP2))) begin
+          if (data_gnt_i && (cap_rvalid || (cap_rx_fsm_q == CRX_WAIT_RESP2))) begin
             ls_fsm_ns = IDLE;
           end else if (data_gnt_i) begin
             ls_fsm_ns = CTX_WAIT_RESP;
@@ -633,6 +634,12 @@ module ibex_load_store_unit import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     endcase
   end
 
+  // A response belongs to a capability access only while one of its words is granted and not yet
+  // answered. Any other response is spurious and is ignored, as for other accesses.
+  assign cap_rvalid = data_rvalid_i &
+      (((cap_rx_fsm_q == CRX_WAIT_RESP1) & (ls_fsm_cs inside {CTX_WAIT_GNT2, CTX_WAIT_RESP})) |
+       ((cap_rx_fsm_q == CRX_WAIT_RESP2) & (ls_fsm_cs != CTX_WAIT_GNT2)));
+
   always_comb begin
     cap_rx_fsm_d = cap_rx_fsm_q;
 
@@ -641,11 +648,11 @@ module ibex_load_store_unit import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
         if ((BaseIsa == BaseIsaRV32IorCHERIoT) & (cheriot_enable_i == IbexMuBiOn) & lsu_go_goodcap)
           cap_rx_fsm_d = CRX_WAIT_RESP1;
       CRX_WAIT_RESP1:
-        if (data_rvalid_i) cap_rx_fsm_d = CRX_WAIT_RESP2;
+        if (cap_rvalid) cap_rx_fsm_d = CRX_WAIT_RESP2;
       CRX_WAIT_RESP2:
-        if (data_rvalid_i && lsu_go_goodcap)
+        if (cap_rvalid && lsu_go_goodcap)
           cap_rx_fsm_d = CRX_WAIT_RESP1;
-        else if (data_rvalid_i) cap_rx_fsm_d = CRX_IDLE;
+        else if (cap_rvalid) cap_rx_fsm_d = CRX_IDLE;
       default: cap_rx_fsm_d = CRX_IDLE;
     endcase
   end
@@ -694,13 +701,13 @@ module ibex_load_store_unit import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
       end
 
       if ((BaseIsa == BaseIsaRV32IorCHERIoT) & (cheriot_enable_i == IbexMuBiOn) &&
-          (cap_rx_fsm_q == CRX_WAIT_RESP1) && data_rvalid_i && (~data_we_q)) begin
+          (cap_rx_fsm_q == CRX_WAIT_RESP1) && cap_rvalid && (~data_we_q)) begin
         cap_lsw_data_q <= data_rdata_i[31:0];
         cap_lsw_tag_q  <= data_tag_i;
       end
 
       if ((BaseIsa == BaseIsaRV32IorCHERIoT) & (cheriot_enable_i == IbexMuBiOn) &&
-          (cap_rx_fsm_q == CRX_WAIT_RESP1) && data_rvalid_i) begin
+          (cap_rx_fsm_q == CRX_WAIT_RESP1) && cap_rvalid) begin
         cap_lsw_err_q <= data_bus_err_i;
       end
 
@@ -729,7 +736,7 @@ module ibex_load_store_unit import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     assign lsu_rdata_o = ((cheriot_enable_i == IbexMuBiOn) & resp_is_cap_q) ?
                          cap_lsw_data_q : data_rdata_ext;
     assign lsu_rcap_o  = ((cheriot_enable_i == IbexMuBiOn) && resp_is_cap_q &&
-                          data_rvalid_i && (cap_rx_fsm_q == CRX_WAIT_RESP2) &&
+                          cap_rvalid && (cap_rx_fsm_q == CRX_WAIT_RESP2) &&
                           (!data_or_pmp_err) && !(data_intg_err || lsu_intg_err_q)) ?
                          cheriot_mem_to_cap({data_tag_i, data_rdata_i[31:0]},
                              {cap_lsw_tag_q, cap_lsw_data_q}, resp_lc_clrperm_q) :

@@ -257,6 +257,9 @@ module core_ibex_tb_top;
   end
 
   if (BaseIsa == ibex_pkg::BaseIsaRV32IorCHERIoT) begin : g_trvk_assert_ctrl
+    // A spurious response can arrive before the first word of a capability access is granted.
+    `DV_ASSERT_CTRL("tb_no_spurious_response",
+      core_ibex_tb_top.dut.u_ibex_top.u_ibex_core.load_store_unit_i.IbexCapFirstRespState)
     // Disable TRVK's FIFO assertions alongside the other spurious response checks.
     `DV_ASSERT_CTRL("tb_no_spurious_response",
       core_ibex_tb_top.dut.u_ibex_top.gen_cheriot_trvk.i_ibex_trvk.AlignValidOnRsp_A)
@@ -264,6 +267,8 @@ module core_ibex_tb_top;
       core_ibex_tb_top.dut.u_ibex_top.gen_cheriot_trvk.i_ibex_trvk.DsRspFifoNoOverflow_A)
     // The shadow TRVK of the lockstep receives the same, delayed responses.
     if (SecureIbex) begin : g_shadow_trvk_assert_ctrl
+      `DV_ASSERT_CTRL("tb_no_spurious_response",
+        `IBEX_LOCKSTEP_PATH.u_shadow_core.load_store_unit_i.IbexCapFirstRespState)
       `DV_ASSERT_CTRL("tb_no_spurious_response",
         `IBEX_LOCKSTEP_PATH.gen_shadow_trvk.u_shadow_trvk.AlignValidOnRsp_A)
       `DV_ASSERT_CTRL("tb_no_spurious_response",
