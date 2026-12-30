@@ -14,6 +14,20 @@ class core_ibex_env_cfg extends uvm_object;
   bit                           enable_nested_irq;
   bit                           enable_debug_seq;
   bit                           disable_fetch_enable_seq;
+  // +cheriot_enable_on_write=<hex addr>: raise cheriot_enable_i cheriot_enable_delay cycles after
+  // the program writes to <addr>, so that a test can switch to CHERIoT mode while running.
+  bit[31:0]                     cheriot_enable_on_write;
+  // +cheriot_disable_on_write=<hex addr>: after the switch, lower the pin again the same way after
+  // a write to <addr>. The pin is one-way, so only a test that must fail uses this.
+  bit[31:0]                     cheriot_disable_on_write;
+  int unsigned                  cheriot_enable_delay = 6;
+  // +irq_on_write=<hex addr>: a write of v to <addr> drives the interrupt lines named by v in the
+  // mip layout (3 software, 7 timer, 11 external, 30:16 fast) irq_on_write_delay cycles later.
+  bit[31:0]                     irq_on_write;
+  int unsigned                  irq_on_write_delay = 50;
+  // +err_on_write=<hex addr>: after a write of v to <addr>, every access to the word at v[31:2]
+  // gets a bus error, on the instruction side if v[0] is set, else on the data side. 0 clears it.
+  bit[31:0]                     err_on_write;
   bit                           disable_cosim;
   bit[31:0]                     max_interval;
   bit                           require_signature_addr;
@@ -68,6 +82,11 @@ class core_ibex_env_cfg extends uvm_object;
     void'($value$plusargs("enable_irq_multiple_seq=%0d", enable_irq_multiple_seq));
     void'($value$plusargs("enable_irq_nmi_seq=%0d", enable_irq_nmi_seq));
     void'($value$plusargs("enable_nested_irq=%0d", enable_nested_irq));
+    void'($value$plusargs("cheriot_enable_on_write=%h", cheriot_enable_on_write));
+    void'($value$plusargs("cheriot_disable_on_write=%h", cheriot_disable_on_write));
+    void'($value$plusargs("irq_on_write=%h", irq_on_write));
+    void'($value$plusargs("irq_on_write_delay=%0d", irq_on_write_delay));
+    void'($value$plusargs("err_on_write=%h", err_on_write));
     void'($value$plusargs("enable_debug_seq=%0d", enable_debug_seq));
     void'($value$plusargs("disable_fetch_enable_seq=%0d", disable_fetch_enable_seq));
     void'($value$plusargs("disable_cosim=%0d", disable_cosim));
