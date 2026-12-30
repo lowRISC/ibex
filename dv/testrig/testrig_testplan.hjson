@@ -1,0 +1,198 @@
+// Copyright lowRISC contributors.
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+//
+// Testplan for TestRIG: QuickCheckVEngine drives the ibex UVM testbench over DII, and the in-bench
+// scoreboard compares every retired instruction against a Sail reference model -- CHERIoT-Sail for
+// the cheriot flavour, RISC-V Sail for riscv. Same testbench on Xcelium and Verilator.
+//
+// DVSim-format coverage plan. The Makefile in this directory builds and runs each peer.
+// Use the replay target for an automatically checked pair. Xcelium is the grading simulator.
+{
+  name: "testrig"
+
+  testpoints: [
+    {
+      name: cheriot_vs_cheriot_sail
+      desc: '''**Goal**: every instruction the core retires in CHERIoT mode matches CHERIoT-Sail.
+
+            **Stimulus**: QuickCheckVEngine, architecture rv32emcZicsr_Zihpm_Zifencei_Xcheriot, at
+            full size (N = 100 per generator), interrupt and unstructured generators excluded
+            (make replay FLAVOUR=cheriot N=100). Zicsr and Zihpm run the csr and
+            hpm generators on every named CSR (--csr-exclude-regex: no reserved index).
+
+            **Check**: the run passes -- no scoreboard mismatch, UVM_ERROR, UVM_FATAL, SVA failure
+            or $fatal, and QuickCheckVEngine finished -- and the scoreboard compared a non-zero
+            number of instructions with 0 mismatches. A pipeclean or N < 100 run does not count.'''
+      stage: V2
+      tags: ["xlm"]
+      tests: ["testrig_cheriot"]
+    }
+    {
+      name: riscv_vs_riscv_sail
+      desc: '''**Goal**: every instruction the core retires in plain RISC-V mode matches RISC-V
+            Sail.
+
+            **Stimulus**: QuickCheckVEngine, architecture rv32emcZicsr_Zihpm_Zifencei, at full size
+            (make replay FLAVOUR=riscv N=100): the csr and hpm generators run, on
+            every named CSR (no reserved index).
+
+            **Check**: as cheriot_vs_cheriot_sail.'''
+      stage: V2
+      tags: ["xlm"]
+      tests: ["testrig_riscv"]
+    }
+    {
+      name: scoreboard_fault_injection
+      desc: '''**Goal**: each scoreboard check can fail -- a green TestRIG run is evidence only once
+            the check behind it has been seen to go red.
+
+            **Stimulus**: one run per field per flavour, on a fixed stream with register writes,
+            a store, a load and, for CHERIoT, a capability store (dii_store_load.S,
+            dii_cap_store_load.S), with the scoreboard corrupting the RTL side of the first
+            retirement that exercises the field (+dii_sb_corrupt=1 +dii_sb_corrupt_field=<field>).
+
+            **Check**: the scoreboard reports the corruption once, with its retirement number
+            ("+dii_sb_corrupt: retirement <n>: corrupted <field>"); the first mismatch is that
+            field at that retirement and PC; every UVM_ERROR is a counted scoreboard mismatch of
+            that retirement; the simulator exits with status 0 and there is no "never applied"
+            error (run_pair.py; run_pair_test.py checks the grader on recorded logs). Each run's
+            log is kept. Repeated after any change to the scoreboard, the DPI bridges or a reference
+            model. rd flips a register write, pc the next PC, trap the trap bit, mem the stored
+            data, insn the reported instruction (checked against the injected word); rdtag and
+            wtag, CHERIoT only, a capability tag on an integer write and on a capability store.
+            intr flips rvfi_intr of a retirement that neither traps nor follows a trap: an
+            interrupt entry the model did not take, which the interrupt check must report. mode
+            flips rvfi_mode between M and U, which the privilege check must report. A control
+            prints every mismatch (+dii_sb_max_errors), so none escapes the grade.'''
+      stage: V2
+      tags: ["xlm"]
+      tests: ["testrig_cheriot_corrupt_rd", "testrig_cheriot_corrupt_pc",
+              "testrig_cheriot_corrupt_trap", "testrig_cheriot_corrupt_mem",
+              "testrig_cheriot_corrupt_insn", "testrig_cheriot_corrupt_rdtag",
+              "testrig_cheriot_corrupt_wtag", "testrig_cheriot_corrupt_intr",
+              "testrig_cheriot_corrupt_mode",
+              "testrig_riscv_corrupt_rd", "testrig_riscv_corrupt_pc",
+              "testrig_riscv_corrupt_trap", "testrig_riscv_corrupt_mem",
+              "testrig_riscv_corrupt_insn", "testrig_riscv_corrupt_intr",
+              "testrig_riscv_corrupt_mode"]
+    }
+    {
+      name: interrupts_and_unstructured
+      desc: '''**Goal**: the core's interrupt entry, and arbitrary instruction words, match the
+            reference model.
+
+            **Stimulus**: QuickCheckVEngine's interrupt and unstructured generators, without the
+            -x interrupt|unstructured exclusion, in both flavours. interrupt (GenInterrupt.hs)
+            repeats events until the test is full, each starting in Machine mode (an ecall): the
+            software, timer or external interrupt (the TestRIG bench ties off the fast interrupts
+            and NMI), with its mie bit and mstatus.MIE each set or clear; two raised while
+            mstatus.MIE is clear, then MIE set, so both are pending when it is taken (priority);
+            wfi woken by an enabled interrupt; wfi kept asleep by a disabled one until an enabled
+            one arrives; a random, multiply or divide instruction right before the request; and,
+            in the riscv flavour, a third of the events taken in User mode. Every handler reads
+            mcause first, and the handler and its mret are only emitted when the interrupt is
+            taken.
+
+            **Check**: as cheriot_vs_cheriot_sail. unstructured sends arbitrary words, including
+            ones naming x16-x31, which the RV32E-register CHERIoT mode rejects, so the scoreboard
+            and the reference model must agree on those as illegal instructions. For interrupt,
+            Sail samples the DII pending bits on every step. Compare interrupt entry, the
+            handler PC and the handler's mcause read with the RTL. The directed two-pending
+            replay enables MIE with timer and external pending and checks external priority. Each is a Known TestRIG Limitation until these tests pass,
+            or until the layer that covers the behaviour instead is named.'''
+      stage: V3
+      tags: ["xlm"]
+      tests: ["testrig_cheriot_interrupt", "testrig_riscv_interrupt",
+              "testrig_cheriot_unstructured", "testrig_riscv_unstructured",
+              "testrig_cheriot_irq_two_pending", "testrig_riscv_irq_two_pending"]
+    }
+    {
+      name: interrupt_mutation
+      desc: '''**Goal**: the interrupt check in the scoreboard can fail, i.e. an interrupt the
+            model was not told about, or a different one, is reported.
+
+            **Stimulus**: the interrupt generator (5 tests per run) with the model told other
+            interrupt lines than the core gets, from the first request on
+            (+dii_irq_mutate=1 +dii_irq_mutate_kind=swap|drop, ibex_dii_driver.sv; make
+            testrig_cheriot_irqmut_swap). swap: the model is told the next channel
+            (software -> timer -> external -> software); drop: it is told nothing.
+
+            **Check**: the run FAILS with a scoreboard mismatch, none before the first mutated
+            request, the "+dii_irq_mutate: <kind>" line is present, and the mutation applied at
+            least once. The first mismatch concerns interrupt entry, the vector or the handler's
+            cause read, and every UVM_ERROR is a scoreboard mismatch. A hang ("No dii_ack") does
+            not count as caught.
+            The separate irqmask_external control masks the RTL MEIE read output in both core
+            copies while Sail receives both pending lines. The handler must expose timer cause
+            7 on the RTL and external cause 11 in Sail, every mismatch must be that cause read or
+            the vector, inside the masked interval, and the sequence reports its release only
+            once every forced path is released.'''
+      stage: V3
+      tags: ["xlm"]
+      tests: ["testrig_cheriot_irqmut_swap", "testrig_cheriot_irqmut_drop",
+              "testrig_riscv_irqmut_swap", "testrig_riscv_irqmut_drop",
+              "testrig_cheriot_irqmask_external", "testrig_riscv_irqmask_external"]
+    }
+    {
+      name: alert_check_control
+      desc: '''**Goal**: the alert check can fail: every run requires that the core raises no minor
+            or bus alert at its public outputs, and that its major internal alert rises in a test
+            exactly when the model took a trap with MTCC untagged (CHERIoT-Ibex's fatal
+            condition); the bitmap responder answers with an empty bitmap and no errors (other
+            +revbm_mode settings are rejected, since Sail is given no bitmap).
+
+            **Stimulus**: the controls' store and load stream, with one integrity bit of the
+            load's response flipped (+dii_intg_corrupt=1).
+
+            **Check**: the flip is reported once, then exactly one alert, the major bus alert,
+            and every other UVM_ERROR is a scoreboard mismatch. The first is the faulted load's
+            suppressed register write; the next retirement is the load integrity error internal
+            interrupt (mcause 0xFFFFFFE0), which Sail does not model. A missing alert, another
+            alert, an alert before the flip or another first mismatch fails.'''
+      stage: V2
+      tags: ["xlm"]
+      tests: ["testrig_cheriot_intg", "testrig_riscv_intg"]
+    }
+    {
+      name: unknown_value_control
+      desc: '''**Goal**: an X/Z on a compared RVFI field cannot pass as a zero: before converting
+            each retirement into its two-state item, the RVFI monitor reports any unknown bit in
+            valid, order, insn, trap, intr, mode, rd_addr and the memory masks, in the written
+            register and its capability, and, for loads and stores, in the address, the enabled
+            data bytes and the capability.
+
+            **Stimulus**: the controls' store and load stream, with X driven on the trap bit
+            of the second retirement (+rvfi_x_trap=2), in Xcelium.
+
+            **Check**: the drive is reported once, then exactly one unknown-value error naming only
+            trap, and no other UVM_ERROR or scoreboard mismatch.'''
+      stage: V2
+      tags: ["xlm"]
+      tests: ["testrig_cheriot_xtrap", "testrig_riscv_xtrap"]
+    }
+    {
+      name: directed_replays
+      desc: '''**Goal**: directed streams pin behaviour the generators reach only by chance.
+
+            **Stimulus**: alias: a word stored at a PC and then fetched there, with a compressed
+            instruction injected at the same PC (the CHERIoT stream stores through the memory
+            root that MTDC holds at reset). csrs: misa read, written and read again, and
+            mstatush, with the ISA each mode configures: RV32I with M, C, B and User mode in
+            RISC-V mode; RV32E with M, C, B and the CHERIoT extension and no User mode in CHERIoT
+            mode. zcmp: Zcmp instructions of several micro-ops through the instruction cache,
+            the decoder and the lockstep copy: cm.push, cm.pop and cm.mva01s, in RISC-V mode
+            only, as Zcmp is illegal in CHERIoT mode.
+
+            **Check**: as cheriot_vs_cheriot_sail, and every assertion in the stream holds in
+            QuickCheckVEngine: the store and load retire without a trap at the expected PCs, the
+            CSR values are the configured ones, never read back from the core, and every micro-op
+            of a Zcmp packet retires as injected.'''
+      stage: V2
+      tags: ["xlm"]
+      tests: ["testrig_cheriot_alias", "testrig_riscv_alias",
+              "testrig_cheriot_csrs", "testrig_riscv_csrs",
+              "testrig_riscv_zcmp"]
+    }
+  ]
+}
