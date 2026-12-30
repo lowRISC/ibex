@@ -50,6 +50,17 @@ Build and install the co-simulator
   ../configure --enable-commitlog --enable-misaligned --prefix=/opt/spike-cosim
   sudo make -j8 install
 
+Check the synchronous trap comparison directly against the installed Spike.
+The test checks both directions of a trap disagreement on the offending
+instruction, including a final instruction with no register write.
+
+.. code-block:: bash
+
+  cd <ibex_area>/dv/cosim
+  c++ -std=c++17 spike_trap_test.cc spike_cosim.cc -o /tmp/spike_trap_test \
+    $(pkg-config --cflags --libs riscv-riscv riscv-disasm riscv-fesvr riscv-fdt) -pthread
+  /tmp/spike_trap_test
+
 Run the UVM DV regression with co-simulation enabled
 
 .. code-block:: bash
