@@ -390,6 +390,27 @@ def add_configs_and_handwritten_directed_tests():
             -I../../../vendor/riscv-tests/isa/macros/scalar/
             -DSET_PMP_L=1 -DSET_PMP_L_PREV=0 -DPMP_NEXT_L1_R1
 
+- config: earlgrey-pmprst
+  ld_script: earlgrey_pmp_reset/link.ld
+  includes: .
+  gcc_opts: -march=rv32im_zicsr -static -nostdlib -nostartfiles
+  rtl_test: core_ibex_base_test
+  rtl_params:
+    PMPEnable: 1
+    PMPNumRegions: 16
+  timeout_s: 300
+
+- test: earlgrey_pmp_reset_test
+  desc: >
+    Check Earl Grey PMP reset values, access permissions at the ROM and
+    MMIO boundaries and the effects of clearing rule lock bypass.
+  iterations: 1
+  test_srcs: earlgrey_pmp_reset/earlgrey_pmp_reset.S
+  config: earlgrey-pmprst
+  # Spike starts with the default PMP map. Allowed ROM reads check permissions
+  # on uninitialised locations and need a valid integrity response.
+  sim_opts: "+disable_cosim=1 +disable_spurious_dside_responses=1 +enable_bad_intg_on_uninit_access=0"
+
 - test: pmp_mseccfg_test_rlb0_l0_1_next_l1_w1_u0
   desc: >
     mseccfg test

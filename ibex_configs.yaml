@@ -39,7 +39,7 @@ small:
   MHPMCounterWidth         : 40
 
 # Configuration to match that used in the OpenTitan project
-opentitan:
+opentitan: &opentitan
   BaseIsa                  : "ibex_pkg::BaseIsaRV32IorCHERIoT"
   RV32E                    : 0
   RV32M                    : "ibex_pkg::RV32MSingleCycle"
@@ -60,6 +60,10 @@ opentitan:
   PMPNumRegions            : 16
   MHPMCounterNum           : 2
   MHPMCounterWidth         : 32
+
+# Earl Grey uses the OpenTitan core parameters. The core UVM bench also
+# supplies the locked PMP reset map and DV ROM boot address for -pmprst.
+earlgrey-pmprst: *opentitan
 
 # Three-stage pipeline with additional branch traget ALU and 1 cycle multiplier
 # (2 cycles for mulh) so mul does not stall (mulh stall 1 cycles). This is the

@@ -65,6 +65,7 @@ ${PRJ_DIR}/vendor/pulp_common_cells/rtl/stream_join_dynamic.sv
 // ibex CORE RTL files
 +incdir+${PRJ_DIR}/rtl
 ${PRJ_DIR}/rtl/ibex_pkg.sv
+${PRJ_DIR}/dv/uvm/core_ibex/tb/ibex_pmp_reset_earlgrey_pkg.sv
 ${PRJ_DIR}/rtl/ibex_cheriot_pkg.sv
 ${PRJ_DIR}/rtl/ibex_cheriot_ex.sv
 ${PRJ_DIR}/rtl/ibex_tracer_pkg.sv

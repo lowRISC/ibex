@@ -116,6 +116,11 @@ module core_ibex_tb_top;
     .PMPEnable            (PMPEnable           ),
     .PMPGranularity       (PMPGranularity      ),
     .PMPNumRegions        (PMPNumRegions       ),
+`ifdef IBEX_EARLGREY_PMP_RESET
+    .PMPRstCfg            (ibex_pmp_reset_earlgrey_pkg::PmpCfgRst),
+    .PMPRstAddr           (ibex_pmp_reset_earlgrey_pkg::PmpAddrRst),
+    .PMPRstMsecCfg        (ibex_pmp_reset_earlgrey_pkg::PmpMseccfgRst),
+`endif
     .MHPMCounterNum       (MHPMCounterNum      ),
     .MHPMCounterWidth     (MHPMCounterWidth    ),
     .RV32E                (RV32E               ),

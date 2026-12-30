@@ -108,6 +108,10 @@ def _main() -> int:
             {k: _get_iss_pkgconfig_flags(v, spike_iss_pc, md.simulator)
              for k, v in iss_pkgconfig_dict.items()}
 
+        # With MMWP set at reset, the usual boot address is inaccessible.
+        boot_opts = (" +define+IBEX_EARLGREY_PMP_RESET +define+BOOT_ADDR=0001_0000 "
+                     if md.ibex_config == "earlgrey-pmprst" else " +define+BOOT_ADDR=8000_0000 ")
+
         # Populate the entire set of variables to substitute in the templated
         # compilation command, including the compiler flags for the ISS.
         subst_vars_dict = {
@@ -121,7 +125,7 @@ def _main() -> int:
                 # accesses to it.
                 r" +define+DM_ADDR=1A11_0000 " + \
                 r" +define+DM_ADDR_MASK=0000_0FFF" + \
-                r" +define+BOOT_ADDR=8000_0000 " + \
+                boot_opts + \
                 # Spike sets the following parameters via the preprocessor defines
                 # DEBUG_ROM_ENTRY and DEBUG_ROM_TVEC.
                 # As they cannot be moved without recompiling the ISS, treat them as
