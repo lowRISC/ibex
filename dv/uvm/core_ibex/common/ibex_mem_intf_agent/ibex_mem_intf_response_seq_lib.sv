@@ -32,6 +32,11 @@ class ibex_mem_intf_response_seq extends uvm_sequence #(ibex_mem_intf_seq_item);
                                             p_sequencer.cfg.spurious_response_delay_max]};
   }
 
+  // Override for address-specific errors or latency after the grant. The
+  // normal memory and integrity handling below still applies.
+  virtual function void customize_response(ibex_mem_intf_seq_item response);
+  endfunction
+
   virtual task body();
     virtual core_ibex_dut_probe_if ibex_dut_vif;
 
@@ -126,6 +131,7 @@ class ibex_mem_intf_response_seq extends uvm_sequence #(ibex_mem_intf_seq_item);
       end
 
       error_synch = 1'b1;
+      customize_response(req);
       enable_error = 1'b0; // Disable after single inserted error.
       aligned_addr = {req.addr[DATA_WIDTH-1:2], 2'b0};
       // Do not inject any error to the handshake test_control_addr
