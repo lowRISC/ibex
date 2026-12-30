@@ -18,6 +18,9 @@ class ibex_mem_intf_seq_item extends uvm_sequence_item;
   rand bit [5:0]                rvalid_delay;
   rand bit                      error;
        bit                      intg_error;
+  // The monitor records X/Z before conversion to the two-state fields.
+       bit                      has_unknown;
+       bit                      response_unknown;
        bit                      spurious_response;
        bit                      misaligned_first;
        bit                      misaligned_second;
@@ -32,6 +35,8 @@ class ibex_mem_intf_seq_item extends uvm_sequence_item;
     `uvm_field_int      (intg,                       UVM_DEFAULT)
     `uvm_field_int      (gnt_delay,                  UVM_DEFAULT)
     `uvm_field_int      (rvalid_delay,               UVM_DEFAULT)
+    `uvm_field_int      (response_unknown,           UVM_DEFAULT)
+    `uvm_field_int      (has_unknown,                UVM_DEFAULT)
     `uvm_field_int      (error,                      UVM_DEFAULT)
     `uvm_field_int      (intg_error,                 UVM_DEFAULT)
     `uvm_field_int      (misaligned_first,           UVM_DEFAULT)

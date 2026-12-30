@@ -57,6 +57,8 @@ class ibex_mem_intf_monitor extends uvm_monitor;
     ibex_mem_intf_seq_item mailbox_result;
     // Clear the mailbox of any content
     while (collect_response_queue.try_get(mailbox_result));
+    outstanding_accesses = 0;
+    outstanding_accesses_port.write(outstanding_accesses);
     wait (vif.monitor_cb.reset === 1'b0);
   endtask
 
@@ -69,7 +71,7 @@ class ibex_mem_intf_monitor extends uvm_monitor;
 
       trans_collected = ibex_mem_intf_seq_item::type_id::create("trans_collected");
 
-      while (!(vif.monitor_cb.request && vif.monitor_cb.grant)) begin
+      while (vif.monitor_cb.request !== 1'b1 || vif.monitor_cb.grant !== 1'b1) begin
         if (vif.monitor_cb.rvalid && !vif.monitor_cb.spurious_response) begin
           outstanding_accesses--;
         end
@@ -79,6 +81,10 @@ class ibex_mem_intf_monitor extends uvm_monitor;
         @(vif.monitor_cb);
       end
 
+      if (vif.monitor_cb.reset !== 1'b0) return;
+      trans_collected.has_unknown = $isunknown(vif.monitor_cb.addr) ||
+                                    $isunknown(vif.monitor_cb.we) ||
+                                    $isunknown(vif.monitor_cb.be);
       trans_collected.addr                       = vif.monitor_cb.addr;
       trans_collected.be                         = vif.monitor_cb.be;
       trans_collected.misaligned_first           = vif.monitor_cb.misaligned_first;
@@ -89,6 +95,12 @@ class ibex_mem_intf_monitor extends uvm_monitor;
                 trans_collected.addr), UVM_HIGH)
       if (vif.monitor_cb.we) begin
         trans_collected.read_write = WRITE;
+        // Disabled byte lanes need not carry valid data.
+        for (int i = 0; i < DATA_WIDTH / 8; i++) begin
+          if (vif.monitor_cb.be[i] && $isunknown(vif.monitor_cb.wdata[8*i +: 8])) begin
+            trans_collected.has_unknown = 1'b1;
+          end
+        end
         trans_collected.data = vif.monitor_cb.wdata;
         trans_collected.intg = vif.monitor_cb.wintg;
       end else begin
@@ -115,13 +127,19 @@ class ibex_mem_intf_monitor extends uvm_monitor;
       collect_response_queue.get(trans_collected);
       do
         @(vif.monitor_cb);
-      while(vif.monitor_cb.rvalid === 0 || vif.monitor_cb.spurious_response === 1);
+      while (vif.monitor_cb.rvalid !== 1'b1 || vif.monitor_cb.spurious_response !== 1'b0);
 
+      // Do not publish a completion on the reset edge, even if the monitor
+      // runs before the process which cancels the outstanding requests.
+      if (vif.monitor_cb.reset !== 1'b0) return;
       if (trans_collected.read_write == READ) begin
         trans_collected.data = vif.monitor_cb.rdata;
         trans_collected.intg = vif.monitor_cb.rintg;
       end
 
+      trans_collected.has_unknown |= $isunknown(vif.monitor_cb.error);
+      trans_collected.response_unknown = $isunknown(vif.monitor_cb.rintg) ||
+                                         $isunknown(vif.monitor_cb.rdata);
       trans_collected.error = vif.monitor_cb.error;
       // Ibex also checks the integrity of write responses
       resp_dec = prim_secded_pkg::prim_secded_inv_39_32_dec({vif.monitor_cb.rintg,

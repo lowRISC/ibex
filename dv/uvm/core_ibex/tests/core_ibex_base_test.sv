@@ -321,6 +321,8 @@ class core_ibex_base_test extends uvm_test;
       // Tear-down testbench components
       // Flush FIFOs
       item_collected_port.flush();
+      test_done_port.flush();
+      signature_data_q.delete();
       irq_collected_port.flush();
 
       @(negedge dut_vif.reset);
@@ -344,8 +346,10 @@ class core_ibex_base_test extends uvm_test;
       // Make use of the 'test_done_port' which subscribes to all memory interface items.
       // We can then watch for the correct message in isolation.
       begin
-        wait_for_mem_txn((cfg.signature_addr - 4'h4), TEST_RESULT, test_done_port);
-        result = signature_data_q.pop_front();
+        ibex_mem_intf_seq_item txn;
+        // The result has its own FIFO. Keep it out of the shared status and CSR queue.
+        get_signature_header(cfg.signature_addr - 4, TEST_RESULT, test_done_port, txn);
+        result = txn.data[8];
         if (result == TEST_PASS) begin
           `uvm_info(`gfn, "Test done due to RISCV-DV handshake (payload=TEST_PASS)", UVM_LOW)
         end else if (result == TEST_FAIL) begin
@@ -413,58 +417,90 @@ class core_ibex_base_test extends uvm_test;
   endtask
 
 
-  virtual task wait_for_mem_txn(
-    input bit [ibex_mem_intf_pkg::ADDR_WIDTH-1:0] ref_addr,
-    input signature_type_t ref_type,
-    input uvm_tlm_analysis_fifo #(ibex_mem_intf_seq_item) txn_port = item_collected_port
-    );
+  // A signature is a completed write. A failed write or an unknown bit
+  // must not become a successful handshake after conversion to two states.
+  protected task get_signature_write(
+      input bit [ibex_mem_intf_pkg::ADDR_WIDTH-1:0] addr,
+      input uvm_tlm_analysis_fifo #(ibex_mem_intf_seq_item) port,
+      input bit [3:0] lanes,
+      output ibex_mem_intf_seq_item txn);
+    do begin
+      port.get(txn);
+    end while (txn.addr != addr || txn.read_write != WRITE);
+    // The driver can leave response data and integrity undriven when
+    // SecureIbex is off. A secure write must pass the response check.
+    if (txn.has_unknown || txn.error || (txn.be & lanes) != lanes ||
+        (cosim_cfg.secure_ibex && (txn.intg_error || txn.response_unknown))) begin
+      `uvm_fatal(`gfn, $sformatf({"Invalid signature write at 0x%08h: be=%b error=%b unknown=%b ",
+                                 "intg_error=%b response_unknown=%b"}, addr, txn.be, txn.error,
+                                txn.has_unknown, txn.intg_error, txn.response_unknown))
+    end
+  endtask
 
-    ibex_mem_intf_seq_item mem_txn;
-    `uvm_info(`gfn, $sformatf("Awaiting riscv-dv handshake at 0x%0h, Type : %0s",
-                              ref_addr, ref_type), UVM_HIGH)
-    forever begin
-      // The first write to this address is guaranteed to contain the signature type in bits [7:0]
-      txn_port.get(mem_txn);
-      if (mem_txn.addr       == ref_addr &&
-          mem_txn.data[7:0] === ref_type &&
-          mem_txn.read_write == WRITE) begin
-        `uvm_info(`gfn, $sformatf("riscv-dv handshake received at 0x%0h, Type : %0s",
-                                  ref_addr, ref_type), UVM_HIGH)
-        signature_data = mem_txn.data;
-        case (ref_type)
-          // The very first write to the signature address in every test is guaranteed to be a write
-          // of CORE_STATUS, indicating the INITIALIZED state
-          CORE_STATUS: begin
-            signature_data_q.push_back(signature_data >> 8);
-          end
-          TEST_RESULT: begin
-            signature_data_q.push_back(signature_data >> 8);
-          end
-          // The next 32 writes to the address are guaranteed to be a dump of all GPRs
-          WRITE_GPR: begin
-            for(int i = 0; i < 32; i++) begin
-              do begin
-                txn_port.get(mem_txn);
-              end while(!(mem_txn.addr == ref_addr && mem_txn.read_write == WRITE));
-              signature_data_q.push_back(mem_txn.data);
-            end
-          end
-          // The next write to this address is guaranteed to be the data held in the CSR
-          WRITE_CSR: begin
-            signature_data_q.push_back(signature_data >> 8);
-            do begin
-              txn_port.get(mem_txn);
-            end while (!(mem_txn.addr == ref_addr && mem_txn.read_write == WRITE));
-            signature_data_q.push_back(mem_txn.data);
-          end
-          default: begin
-            `uvm_fatal(`gfn,
-              $sformatf("The data 0x%0h written to the signature address is formatted incorrectly.",
-                        signature_data))
-          end
-        endcase
-        return;
+  protected task get_signature_header(
+      input bit [ibex_mem_intf_pkg::ADDR_WIDTH-1:0] addr,
+      input signature_type_t kind,
+      input uvm_tlm_analysis_fifo #(ibex_mem_intf_seq_item) port,
+      output ibex_mem_intf_seq_item txn);
+    bit [3:0] payload_lanes;
+    do begin
+      get_signature_write(addr, port, 4'b0001, txn);
+    end while (txn.data[7:0] != kind);
+    // Byte zero was checked above. The result and status extend into
+    // byte one and a CSR address extends into byte two.
+    case (kind)
+      WRITE_GPR: payload_lanes = 4'b0000;
+      WRITE_CSR: payload_lanes = 4'b0110;
+      default:   payload_lanes = 4'b0010;
+    endcase
+    if ((txn.be & payload_lanes) != payload_lanes) begin
+      `uvm_fatal(`gfn, $sformatf("Incomplete %s signature at 0x%08h: be=%b",
+                                kind.name(), addr, txn.be))
+    end
+  endtask
+
+  protected task collect_signature(
+      input bit [ibex_mem_intf_pkg::ADDR_WIDTH-1:0] ref_addr,
+      input signature_type_t ref_type,
+      input uvm_tlm_analysis_fifo #(ibex_mem_intf_seq_item) txn_port);
+    ibex_mem_intf_seq_item txn;
+    get_signature_header(ref_addr, ref_type, txn_port, txn);
+    signature_data = txn.data;
+    case (ref_type)
+      CORE_STATUS: signature_data_q.push_back(signature_data[12:8]);
+      TEST_RESULT: signature_data_q.push_back(signature_data[8]);
+      WRITE_GPR: repeat (32) begin
+        get_signature_write(ref_addr, txn_port, 4'b1111, txn);
+        signature_data_q.push_back(txn.data);
       end
+      WRITE_CSR: begin
+        signature_data_q.push_back(signature_data[19:8]);
+        get_signature_write(ref_addr, txn_port, 4'b1111, txn);
+        signature_data_q.push_back(txn.data);
+      end
+      default: `uvm_fatal(`gfn, "Unexpected signature type")
+    endcase
+  endtask
+
+  // A CSR or GPR packet must not span two boots. A reset also flushes
+  // the FIFOs and any partial payload in handle_reset().
+  virtual task wait_for_mem_txn(
+      input bit [ibex_mem_intf_pkg::ADDR_WIDTH-1:0] ref_addr,
+      input signature_type_t ref_type,
+      input uvm_tlm_analysis_fifo #(ibex_mem_intf_seq_item) txn_port = item_collected_port);
+    bit complete = 1'b0;
+    while (!complete) begin
+      wait (dut_vif.reset === 1'b0);
+      fork begin
+        fork
+          begin
+            collect_signature(ref_addr, ref_type, txn_port);
+            complete = 1'b1;
+          end
+          @(posedge dut_vif.reset);
+        join_any
+        disable fork;
+      end join
     end
   endtask
 
