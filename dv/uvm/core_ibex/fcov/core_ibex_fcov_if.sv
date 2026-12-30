@@ -219,6 +219,16 @@ interface core_ibex_fcov_if import ibex_pkg::*; (
       id_instr_category == InstrCategoryFenceI && id_stage_i.instr_first_cycle |->
       id_stage_i.icache_inval_o)
 
+  // U mode can only read the counters that mcounteren enables. Decode the instruction to avoid
+  // reusing the CSR module's decoded address. CSRRS/CSRRC (bit 13) with a zero source only read.
+  `ASSERT(UModeCsrAccessOnlyReadsEnabledCounters,
+      id_instr_category == InstrCategoryCSRAccess && priv_mode_id == PRIV_LVL_U |->
+      {id_stage_i.instr_rdata_i[31:28], id_stage_i.instr_rdata_i[26:25]} == 6'b1100_00 &&
+      id_stage_i.instr_rdata_i[13] && id_stage_i.instr_rdata_i[19:15] == 5'b0 &&
+      cs_registers_i.mcounteren[id_stage_i.instr_rdata_i[24:20]])
+  `COVER(UModeCsrAccessSeen,
+      id_instr_category == InstrCategoryCSRAccess && priv_mode_id == PRIV_LVL_U)
+
   // A fetch error on a compressed instruction never comes from its second half (mtval = pc + 2).
   // CHERIoT fetch violations take priority and do not use err_plus2.
   `ASSERT(NoFetchErrPlus2OnCompressed,
@@ -773,13 +783,8 @@ interface core_ibex_fcov_if import ibex_pkg::*; (
     debug_wfi_cross: cross cp_controller_fsm_sleep, cp_all_debug_req iff
                            (id_stage_i.controller_i.fcov_all_debug_req);
 
-    priv_mode_instr_cross: cross cp_priv_mode_id, cp_id_instr_category {
-      // No un-privileged CSRs on Ibex so no InstrCategoryCSRAccess in U mode (any CSR instruction
-      // becomes InstrCategoryCSRIllegal).
-      illegal_bins umode_csr_access_illegal =
-        binsof(cp_id_instr_category) intersect {InstrCategoryCSRAccess} &&
-        binsof(cp_priv_mode_id) intersect {PRIV_LVL_U};
-    }
+    // U mode can access enabled counters, see UModeCsrAccessOnlyReadsEnabledCounters.
+    priv_mode_instr_cross: cross cp_priv_mode_id, cp_id_instr_category;
 
     priv_mode_irq_cross: cross cp_priv_mode_id, cp_interrupt_taken, cs_registers_i.mstatus_q.mie {
       // No interrupt would be taken in M-mode when its mstatus.MIE = 0 unless it's an NMI

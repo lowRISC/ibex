@@ -426,6 +426,10 @@ There must be a documented reason a particular bin is added to the illegal or ig
   * All bins containing instruction categories other than **None** ignored when ID/EX stage is empty.
 
 * ``priv_mode_instr_cross`` - Instructions Categories x ID/EX Privilege level
+
+  * The only CSR accesses that are legal in U mode are reads of the counters enabled by ``mcounteren``.
+    Checked by the assertion ``UModeCsrAccessOnlyReadsEnabledCounters``. The cover ``UModeCsrAccessSeen`` shows that they occur.
+
 * ``stall_cross`` - Instruction Categories x Stall Categories
 
   * Illegal bins will be used to exclude instruction and stall categories that cannot occur.
