@@ -33,7 +33,8 @@ from test_run_result import Failure_Modes
 
 INSTR_RE = \
     re.compile(r"^\s*(?P<time>\d+)\s+(?P<cycle>\d+)\s+(?P<pc>[0-9a-f]+)\s+"
-               r"(?P<bin>[0-9a-f]+)\s+(?P<instr>\S+\s+\S+)\s*")
+               r"(?P<bin>[0-9a-f]+)\s+"
+               r"(?P<instr>(?:(?:-->)?c\.unimp|mret|dret|wfi|fence\.i|(?:c\.)?ebreak)(?=\s|$)|\S+\s+\S+)")
 RD_RE = re.compile(r"(x(?P<rd>[1-9]\d*)=0x(?P<rd_val>[0-9a-f]+))")
 ADDR_RE = re.compile(r"(?P<rd>[a-z0-9]+?),"
                      r"(?P<imm>[\-0-9]+?)"
@@ -71,11 +72,13 @@ def _process_ibex_sim_log_fd(log_fd, csv_fd, full_trace=True):
         # Write the extracted instruction to a csvcol buffer file
         trace_entry = RiscvInstructionTraceEntry()
         trace_entry.instr_str = m.group("instr")
-        trace_entry.instr = m.group("instr").split()[0]
+        fields = trace_entry.instr_str.split()
+        # Keep c.unimp's trap marker in the disassembly, out of its mnemonic.
+        trace_entry.instr = fields[0][3:] if fields[0] == '-->c.unimp' else fields[0]
         trace_entry.pc = m.group("pc")
         trace_entry.binary = m.group("bin")
-        if full_trace:
-            expand_trace_entry(trace_entry, m.group("instr").split()[1])
+        if full_trace and len(fields) == 2:
+            expand_trace_entry(trace_entry, fields[1])
 
         c = RD_RE.search(line)
         if c:
@@ -150,7 +153,13 @@ def expand_trace_entry(trace, operands):
     n = ADDR_RE.search(operands)
     if n:
         trace.imm = get_imm_hex_val(n.group("imm"))
-        operands = ','.join([n.group("rd"), n.group("rs1"), n.group("imm")])
+        base = n.group("rs1")
+        # For ordinary loads and stores in CHERIoT mode the tracer prints
+        # the address register as cN. riscv-dv expects the ABI name for
+        # register index N. Keep the original disassembly in instr_str.
+        if n.group("rd").startswith("x") and re.fullmatch(r'c([0-9]|[12][0-9]|3[01])', base):
+            base = 'x' + base[1:]
+        operands = ','.join([n.group("rd"), base, n.group("imm")])
 
     # Convert the operands into ABI format for the function coverage flow,
     # and store them into the CSV trace entry.
@@ -174,79 +183,66 @@ def process_imm(instr_name, pc, operands):
     return operands[0:idx + 1] + imm
 
 
+# An error or fatal report: UVM, the simulator (Xcelium "*E,", "*SE,", "*F,") or other tools.
+# Only a zero UVM error or fatal count is benign.
+_ERROR_RE = re.compile(r'UVM_ERROR|UVM_FATAL|\*(?:E|SE|F),|Error')
+_SUMMARY_RE = re.compile(r'^\s*(?:UVM_(?:ERROR|FATAL)\s*:\s*0+\s*$|Number of .*reports)')
+
+
 def check_ibex_uvm_log(uvm_log):
     """Process Ibex UVM simulation log.
 
     Process the UVM simulation log produced by the test to check for
-    correctness, reports failure if an explicit error or failure is seen in the
-    log or there's no explicit pass.
+    correctness. The test passes only with a pass banner, no fail banner and
+    no error anywhere in the log, including after the banner.
 
     Args:
       uvm_log:   the uvm simulation log
 
     Returns:
-      A tuple of (passed, log_out).
+      A tuple of (passed, log_out, failure_mode).
       `passed` indicates whether the test passed or failed based on the
       log.
-      `log_out` a list of relevant lines from the log that may indicate the
-      source of the failure, if `passed` is true it will be empty.
+      `log_out` a list of log lines around the first failure, empty if the
+      test passed.
+      `failure_mode` the kind of the first failure.
 
     """
     passed = False
     failed = False
-
     error_linenum = None
     error_line = None
     log_out = []
     failure_mode = Failure_Modes.NONE
 
     with open(uvm_log, "r") as log:
-        # Simulation log has report summary at the end, which references
-        # 'UVM_ERROR' which can cause false failures. The summary appears after
-        # the test result so ignore any lines after the test result is seen for
-        # 'UVM_ERROR' checking. If the loop terminated immediately when a test
-        # result was seen it would miss issues where the test result is
-        # (erroneously) repeated multiple times with different results.
-        test_result_seen = False
+        lines = log.readlines()
 
-        for linenum, line in enumerate(log, 1):
-            if ('UVM_ERROR' in line or
-                'UVM_FATAL' in line or
-                'Error' in line) \
-                    and not test_result_seen:
+    for linenum, line in enumerate(lines, 1):
+        is_error = _ERROR_RE.search(line) and not _SUMMARY_RE.search(line)
+        is_fail_banner = 'RISC-V UVM TEST FAILED' in line
+        if 'RISC-V UVM TEST PASSED' in line:
+            passed = True
+        if is_error or is_fail_banner:
+            failed = True
+            # Keep the first failure: later ones are usually its consequences.
+            if error_linenum is None:
                 error_linenum = linenum
                 error_line = line
-                failed = True
 
-            if 'RISC-V UVM TEST PASSED' in line:
-                test_result_seen = True
-                passed = True
-
-            if 'RISC-V UVM TEST FAILED' in line:
-                test_result_seen = True
-                failed = True
-                break
-
-        if failed:
-            # If we saw PASSED and FAILED, that's a bit odd. But we should treat the
-            # test as having failed.
-            passed = False
-            # If we know where the line marking the error is ... :
-            # - Extract a useful subset of log lines for a short summary of the error
-            #   (-5, +5 lines around the detected error line above)
-            if error_linenum is not None:
-                log.seek(0)  # Needed to enumerate( over) the log a second time.
-                log_out = ["{0}{1}: {2}".format("[E] " if (linenum == error_linenum) else
-                                                "    ",
-                                                linenum, line.strip())
-                           for linenum, line in enumerate(log, 1)
-                           if linenum in range(error_linenum-5, error_linenum+5)]
-
-            if ('Test failed due to wall-clock timeout.' in error_line):
-
-                failure_mode = Failure_Modes.TIMEOUT
-            else:
-                failure_mode = Failure_Modes.LOG_ERROR
+    if failed:
+        # A pass banner next to an error or a fail banner is a failure.
+        passed = False
+        # A short extract of the log (-5, +5 lines) around the first failure.
+        log_out = ["{0}{1}: {2}".format("[E] " if (linenum == error_linenum) else
+                                        "    ",
+                                        linenum, line.strip())
+                   for linenum, line in enumerate(lines, 1)
+                   if linenum in range(error_linenum-5, error_linenum+5)]
+        if 'Test failed due to wall-clock timeout.' in error_line:
+            failure_mode = Failure_Modes.TIMEOUT
+        else:
+            failure_mode = Failure_Modes.LOG_ERROR
 
     return (passed, log_out, failure_mode)
 

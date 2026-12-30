@@ -4,7 +4,7 @@
 
 from test_run_result import TestRunResult
 from metadata import RegressionMetadata
-from typing import List, TextIO, Dict
+from typing import List, TextIO, Dict, Optional
 import dataclasses
 import scripts_lib as ibex_lib
 
@@ -159,19 +159,18 @@ def create_test_summary_dict(tests: List[TestRunResult]) -> Dict[str, Dict[str, 
     return test_summary_dict
 
 def add_cov_to_summary(metric_name: str, metric_data: Dict[str, Dict[str, int]],
-        cov_summary_dict: Dict[str, int]) -> None:
+        cov_summary_dict: Dict[str, Optional[float]]) -> None:
     '''Calculates coverage percentage for particular coverage metric and add it
        coverage summary dictionary.
 
        This is a helper function used by create_cov_summary_dict
     '''
-    if (f'{metric_name}-covered' in metric_data):
-        cov_pct = (metric_data[f'{metric_name}-covered']['covered'] /
-            metric_data[f'{metric_name}-covered']['total'])
+    counts = metric_data.get(f'{metric_name}-covered')
+    # No instrumented bins is different from zero hits on measurable bins.
+    cov_summary_dict[metric_name] = (
+        counts['covered'] / counts['total'] if counts and counts['total'] else None)
 
-        cov_summary_dict[metric_name] = cov_pct
-
-def calc_cg_average(cg_report_dict: Dict[str, Dict[str, Dict[str, int]]]) -> float:
+def calc_cg_average(cg_report_dict: Dict[str, Dict[str, Dict[str, int]]]) -> Optional[float]:
     '''Calculate average covergroup coverage across multiple modules.
 
        This is a helper function used by create_cov_summary_dict.
@@ -194,7 +193,7 @@ def calc_cg_average(cg_report_dict: Dict[str, Dict[str, Dict[str, int]]]) -> flo
 
     return None
 
-def create_cov_summary_dict(metadata: RegressionMetadata) -> Dict[str, int]:
+def create_cov_summary_dict(metadata: RegressionMetadata) -> Optional[Dict[str, Optional[float]]]:
     '''Read coverage reports to produce a summary dictionary.
 
        Sample output:
@@ -221,10 +220,8 @@ def create_cov_summary_dict(metadata: RegressionMetadata) -> Dict[str, int]:
 
     cov_summary_dict = {}
 
-    if 'ibex_top' in cov_report_dict:
-        for metric_name in IBEX_COVERAGE_METRICS:
-            add_cov_to_summary(metric_name, cov_report_dict['ibex_top'],
-                    cov_summary_dict)
+    for metric_name in IBEX_COVERAGE_METRICS:
+        add_cov_to_summary(metric_name, cov_report_dict.get('ibex_top', {}), cov_summary_dict)
 
     cov_summary_dict['covergroup'] = calc_cg_average(cg_report_dict)
 
