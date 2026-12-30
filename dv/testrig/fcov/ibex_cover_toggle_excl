@@ -1,0 +1,7 @@
+# Copyright lowRISC contributors.
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+module ibex_top.rvfi_*
+module ibex_top.hart_id_i
+module ibex_top.boot_addr_i
