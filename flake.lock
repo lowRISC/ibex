@@ -88,11 +88,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1790947286,
-        "narHash": "sha256-ebAZY4IfMhYHLi+hoVgT1TMbBD4p5k21R1nyXHHo0Q0=",
+        "lastModified": 1798648443,
+        "narHash": "sha256-W5eoygKg5dt/k6p8JJ/Rn7H2WUHI299vRl4mu2VaLzo=",
         "owner": "lowrisc",
         "repo": "lowrisc-nix",
-        "rev": "f351b9070f324c5b84bf3c0f531bedef510d950b",
+        "rev": "75c569e469fe20e90a4d2b299b05956ebe5c5b0f",
         "type": "github"
       },
       "original": {

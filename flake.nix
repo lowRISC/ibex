@@ -134,8 +134,8 @@
         });
 
         # Currently we don't build the riscv-toolchain from src, we use a github release
-        # See https://github.com/lowRISC/lowrisc-nix/blob/main/pkgs/lowrisc-toolchain-gcc-rv32imcb.nix
-        rv32imcb_toolchain = inputs.lowrisc-nix.packages.${system}.lowrisc-toolchain-gcc-rv32imcb;
+        # See https://github.com/lowRISC/lowrisc-nix/blob/main/pkgs/lowrisc-toolchain-rv32imcb.nix
+        rv32imcb_toolchain = inputs.lowrisc-nix.packages.${system}.lowrisc-toolchain-rv32imcb;
 
         ibex_runtime_deps = with pkgs; [
           libelf # Used in DPI code
@@ -297,7 +297,7 @@
           export SPIKE_PATH=${spike}/bin
 
           export RISCV_TOOLCHAIN=${rv32imcb_toolchain}
-          export RISCV_GCC=${rv32imcb_toolchain}/bin/riscv32-unknown-elf-gcc
+          export RISCV_GCC=${rv32imcb_toolchain}/bin/riscv32-unknown-elf-clang
           export RISCV_OBJCOPY=${rv32imcb_toolchain}/bin/riscv32-unknown-elf-objcopy
         '';
 
