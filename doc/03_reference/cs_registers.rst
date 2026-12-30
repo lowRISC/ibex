@@ -282,13 +282,17 @@ Reset Value: ``0x0000_0000``
 +-------+-----+------------------------------------------------------------------+
 | Bit#  | R/W | Description                                                      |
 +-------+-----+------------------------------------------------------------------+
-| 31    | R   | **Interrupt:** This bit is set when the exception was triggered  |
+| 31    | RW  | **Interrupt:** This bit is set when the exception was triggered  |
 |       |     | by an interrupt.                                                 |
 +-------+-----+------------------------------------------------------------------+
-| 4:0   | R   | **Exception Code**                                               |
+| 30:5  | RW  | All ones after a write with bits 31:30 set to ``2'b11``,         |
+|       |     | 0 after any other write or a trap that updates ``mcause``.       |
++-------+-----+------------------------------------------------------------------+
+| 4:0   | RW  | **Exception Code**                                               |
 +-------+-----+------------------------------------------------------------------+
 
 When an exception is encountered, the corresponding exception code is stored in this register.
+Software can write ``mcause``. Bits 31:30 of the written value select an exception (``2'b0x``), an interrupt (``2'b10``) or the internal interrupt encoding (``2'b11``), bits 4:0 are stored, and bits 29:5 are ignored.
 
 
 Machine Trap Value (mtval)
