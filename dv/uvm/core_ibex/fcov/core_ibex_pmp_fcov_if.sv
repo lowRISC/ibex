@@ -25,6 +25,8 @@ interface core_ibex_pmp_fcov_if import ibex_pkg::*; #(
 
   input logic debug_mode,
 
+  input ibex_mubi_t cheriot_enable_i,
+
   input logic data_req_out,
 
   input fcov_csr_write
@@ -186,7 +188,8 @@ interface core_ibex_pmp_fcov_if import ibex_pkg::*; #(
           (csr_pmp_addr[i_region][i+2:2] == {1'b0, {i{1'b1}}});
       end
 
-      covergroup pmp_region_cg @(posedge clk_i);
+      // In CHERIoT mode the core gives the PMP address 0 and ignores its errors.
+      covergroup pmp_region_cg @(posedge clk_i iff cheriot_enable_i != IbexMuBiOn);
         option.per_instance = 1;
         option.name = "pmp_region_cg";
 
@@ -532,7 +535,7 @@ interface core_ibex_pmp_fcov_if import ibex_pkg::*; #(
     assign fcov_access_attempted_into_dm[PMP_D] =
       access_check_into_dm[PMP_I] & if_stage_i.if_id_pipe_reg_we;
 
-    covergroup pmp_top_cg @(posedge clk_i);
+    covergroup pmp_top_cg @(posedge clk_i iff cheriot_enable_i != IbexMuBiOn);
       option.per_instance = 1;
       option.name = "pmp_top_cg";
 
