@@ -1,0 +1,18 @@
+diff --git a/riscv-test-suite/env/arch_test.h b/riscv-test-suite/env/arch_test.h
+index d731973f..1708424d 100644
+--- a/riscv-test-suite/env/arch_test.h
++++ b/riscv-test-suite/env/arch_test.h
+@@ -114,2 +114,8 @@
+ 
++#ifndef RVMODEL_MTVEC_ALIGN
++  #define MTVEC_ALIGN 6    // ensure that a trampoline is on a typical cacheline boundary, just in case
++#else
++  #define MTVEC_ALIGN RVMODEL_MTVEC_ALIGN  //Let the model defined value be used for required trap handler alignment based on implemented MTVEC
++#endif
++
+ //==============================================================================
+@@ -963,3 +969,3 @@ rvtest_\__MODE__\()prolog_done:
+ .option rvc     // temporarily allow compress to allow c.nop alignment
+-.align 6        // ensure that a trampoline is on a typical cacheline boundary, just in case
++.align MTVEC_ALIGN
+ .option pop
