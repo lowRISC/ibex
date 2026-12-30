@@ -152,6 +152,25 @@ class irq_raise_nmi_seq extends irq_base_seq;
 
 endclass
 
+// Irq sequence that drives exactly the lines set in mip (mip layout), for +irq_on_write
+class irq_set_seq extends irq_base_seq;
+
+  `uvm_object_utils(irq_set_seq)
+  `uvm_object_new
+
+  bit [31:0] mip;
+
+  virtual function void randomize_item(irq_seq_item irq);
+    `DV_CHECK_RANDOMIZE_WITH_FATAL(irq,
+      irq_software == mip[3];
+      irq_timer    == mip[7];
+      irq_external == mip[11];
+      irq_fast     == mip[30:16];
+      irq_nm       == 1'b0;)
+  endfunction
+
+endclass
+
 // Irq sequence to deassert all interrupt lines, since Ibex interrupts are level sensitive
 class irq_drop_seq extends irq_base_seq;
 

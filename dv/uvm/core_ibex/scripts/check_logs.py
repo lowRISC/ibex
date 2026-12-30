@@ -10,8 +10,10 @@ Pass/fail criteria is determined by any errors found.
 # SPDX-License-Identifier: Apache-2.0
 
 import argparse
+import re
 import sys
 import pathlib3x as pathlib
+from typing import List, Optional
 
 from test_entry import read_test_dot_seed
 from test_run_result import TestRunResult, Failure_Modes
@@ -81,6 +83,69 @@ def compare_test_run(trr: TestRunResult) -> TestRunResult:
     return trr
 
 
+# The report summary at the end of a UVM log, which repeats the counts of the reports above it
+SUMMARY_LINE = re.compile(r'(UVM_(ERROR|FATAL)\s*:\s*\d+|Number of .* reports)')
+# Coverage-sampling diagnostics of the simulator, which check_ibex_uvm_log does not fail on either
+IGNORED_SIM_ERRORS = ('xmsim: *E,EILLEN',)
+
+
+def failed_run_errors(rtl_log: pathlib.Path) -> Optional[List[str]]:
+    """Return every error report in a run that ended with the failed-test banner, else None.
+
+    The whole log is read, so a report after the banner counts too.
+    """
+    lines = []
+    banners = []
+    with open(rtl_log, 'r') as log:
+        for line in log:
+            line = line.strip()
+            if 'RISC-V UVM TEST PASSED' in line or 'RISC-V UVM TEST FAILED' in line:
+                banners.append(line)
+            elif SUMMARY_LINE.match(line) or line.startswith(IGNORED_SIM_ERRORS):
+                continue
+            elif any(e in line for e in ('UVM_ERROR', 'UVM_FATAL', 'Error', '*E,', '*SE,', '*F,')):
+                lines.append(line)
+    if banners != ['--- RISC-V UVM TEST FAILED ---']:
+        return None
+    return lines
+
+
+def grade_expected_failure(trr: TestRunResult) -> TestRunResult:
+    """Grade a directed test that declares expected_failure.
+
+    Such a test passes only if the simulation completed with the failed-test banner and every
+    error it reported, anywhere in the log, matches the declared message as a whole identifier, so
+    it cannot pass by failing for another reason. A timeout, a missing or unreadable log, or a run
+    that passes is a failure.
+    """
+    expected = (trr.directed_data or {}).get('expected_failure')
+    if not expected:
+        return trr
+    message = expected['message']
+    whole = re.compile(rf'(?<![A-Za-z0-9_])(?:{message})(?![A-Za-z0-9_])')
+    if trr.passed:
+        trr.passed = False
+        trr.failure_mode = Failure_Modes.LOG_ERROR
+        trr.failure_message = f"[FAILED]: must fail with '{message}', but passed\n"
+        return trr
+    if trr.failure_mode != Failure_Modes.LOG_ERROR:
+        return trr
+    try:
+        errors = failed_run_errors(trr.rtl_log)
+    except IOError:
+        return trr
+    if errors and all(whole.search(e) for e in errors):
+        logger.info(f"{trr.testdotseed}: failed as declared ({expected['reason']})")
+        trr.passed = True
+        trr.failure_mode = Failure_Modes.NONE
+        trr.failure_message = None
+    else:
+        trr.passed = False
+        trr.failure_message = (trr.failure_message or '') + \
+            f"[NOTE]: this test may only fail with '{message}'\n"
+    return trr
+
+
 def _main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument('--dir-metadata',
@@ -94,6 +159,7 @@ def _main() -> int:
     trr = TestRunResult.construct_from_metadata_dir(args.dir_metadata, f"{tds[0]}.{tds[1]}")
 
     trr = compare_test_run(trr)
+    trr = grade_expected_failure(trr)
     trr.export(write_yaml=True)
 
     # Always return 0 (success), even if the test failed. We've successfully
