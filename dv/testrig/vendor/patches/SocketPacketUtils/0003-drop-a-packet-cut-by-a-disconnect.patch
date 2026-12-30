@@ -1,0 +1,32 @@
+diff --git a/socket_packet_utils.c b/socket_packet_utils.c
+--- a/socket_packet_utils.c
++++ b/socket_packet_utils.c
+@@ -276,7 +276,13 @@
+       int res = select(s->conn + 1, &fds, NULL, NULL, NULL);
+       assert(res >= 0);
+       res = read(s->conn, &bytes[count], nbytes - count);
+-      assert(res >= 0);
++      if (res <= 0) {
++        // The peer closed inside a packet: drop it, wait for a new connection.
++        close(s->conn);
++        s->conn = -1;
++        bytes[nbytes] = 0xff;
++        return;
++      }
+       count += res;
+     }
+     bytes[nbytes] = 0;
+@@ -312,7 +318,12 @@
+       int res = select(s->conn + 1, NULL, &fds, NULL, NULL);
+       assert(res >= 0);
+       res = write(s->conn, &bytes[count], nbytes - count);
+-      assert(res >= 0);
++      if (res <= 0) {
++        // The peer closed inside a packet.
++        close(s->conn);
++        s->conn = -1;
++        return 0;
++      }
+       count += res;
+     }
+     return 1;
