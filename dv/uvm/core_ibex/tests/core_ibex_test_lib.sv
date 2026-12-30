@@ -175,8 +175,10 @@ class core_ibex_rf_intg_test extends core_ibex_base_test;
       mask = 1 << bit_idx;
       data ^= mask;
 
-      // Disable TB assertion for alerts.
+      // Disable TB assertion for alerts, and the OBI address-phase rules: a corrupted address or
+      // data register can change a store request while it waits for its grant.
       `DV_ASSERT_CTRL_REQ("tb_no_alerts_triggered", 1'b0)
+      `DV_ASSERT_CTRL_REQ("tb_data_req_held_until_gnt", 1'b0)
 
       // Force the corrupt value.
       `uvm_info(`gfn, $sformatf("Forcing corrupt value: 'h%0x", data), UVM_LOW)
@@ -325,8 +327,10 @@ class core_ibex_rf_addr_intg_test extends core_ibex_base_test;
     end
     `DV_CHECK_FATAL(found, "Could not find a register pair with different check bits")
 
-    // Disable TB assertion for alerts.
+    // Disable TB assertion for alerts, and the OBI address-phase rules: the forced read address
+    // can change a data request while it waits for its grant.
     `DV_ASSERT_CTRL_REQ("tb_no_alerts_triggered", 1'b0)
+    `DV_ASSERT_CTRL_REQ("tb_data_req_held_until_gnt", 1'b0)
 
     `uvm_info(`gfn, $sformatf("Forcing %s to value 'h%0x", glitch_path, glitch_val), UVM_LOW)
     `DV_CHECK_FATAL(uvm_hdl_force(glitch_path, glitch_val));
@@ -350,8 +354,9 @@ class core_ibex_rf_addr_intg_test extends core_ibex_base_test;
     `DV_CHECK_FATAL(uvm_hdl_release(glitch_path))
     `uvm_info(`gfn, $sformatf("Releasing force of %s", glitch_path), UVM_LOW)
 
-    // Re-enable TB assertion for alerts.
+    // Re-enable the TB assertions.
     `DV_ASSERT_CTRL_REQ("tb_no_alerts_triggered", 1'b1)
+    `DV_ASSERT_CTRL_REQ("tb_data_req_held_until_gnt", 1'b1)
 
     // Complete the test at this point because cosimulation does not model faults so will cause
     // a mis-match and a test failure.

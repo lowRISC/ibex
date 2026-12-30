@@ -238,6 +238,21 @@ module core_ibex_tb_top;
   `DV_ASSERT_CTRL("tb_no_spurious_response",
     core_ibex_tb_top.dut.u_ibex_top.PendingAccessTrackingCorrect)
 
+  // The OBI checker on the data port (dv/sva/ibex_top_obi_bind.sv). Its response rules follow
+  // the spurious responses, which answer no request. Its address-phase rules are off while a
+  // test corrupts a register-file read, which can change a request waiting for its grant.
+  `define IBEX_OBI_DATA_CHK core_ibex_tb_top.dut.u_ibex_top.u_obi_assert_data
+  `DV_ASSERT_CTRL("tb_data_req_held_until_gnt",
+    `IBEX_OBI_DATA_CHK.g_ReqHeldUntilGnt.ReqHeldUntilGnt)
+  `DV_ASSERT_CTRL("tb_data_req_held_until_gnt", `IBEX_OBI_DATA_CHK.g_APhaseStable.APhaseStable)
+  `DV_ASSERT_CTRL("tb_data_req_held_until_gnt", `IBEX_OBI_DATA_CHK.g_WDataStable.WDataStable)
+  `DV_ASSERT_CTRL("tb_no_spurious_response",
+    `IBEX_OBI_DATA_CHK.g_RspOnlyOutstanding.RspOnlyOutstanding)
+  `DV_ASSERT_CTRL("tb_no_spurious_response",
+    `IBEX_OBI_DATA_CHK.g_max_outstanding.g_MaxOutstandingRespected.MaxOutstandingRespected)
+  `DV_ASSERT_CTRL("tb_no_spurious_response", `IBEX_OBI_DATA_CHK.g_RDataKnown.RDataKnown)
+  `undef IBEX_OBI_DATA_CHK
+
   if (SecureIbex) begin : g_lockstep_assert_ctrl
     `define IBEX_LOCKSTEP_PATH core_ibex_tb_top.dut.u_ibex_top.gen_lockstep.u_ibex_lockstep
     `DV_ASSERT_CTRL("tb_no_spurious_response",

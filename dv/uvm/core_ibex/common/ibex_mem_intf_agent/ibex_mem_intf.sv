@@ -17,6 +17,10 @@ interface ibex_mem_intf#(
   wire                     we;
   wire  [DATA_WIDTH/8-1:0] be;
   wire                     rvalid;
+  // The response driver drives rvalid_drv. A memory does not answer in reset (OBI R-2.2), but the
+  // driver sees a reset through its clocking block a cycle late, so rvalid is gated by reset here.
+  wire                     rvalid_drv;
+  assign rvalid = rvalid_drv & !reset;
   wire  [DATA_WIDTH-1:0]   wdata;
   wire  [INTG_WIDTH-1:0]   wintg;
   wire  [DATA_WIDTH-1:0]   rdata;
@@ -51,7 +55,7 @@ interface ibex_mem_intf#(
     input   addr;
     input   we;
     input   be;
-    output  rvalid;
+    output  rvalid = rvalid_drv;
     input   wdata;
     input   wintg;
     output  rdata;
