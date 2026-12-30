@@ -127,6 +127,28 @@ def add_configs_and_handwritten_directed_tests():
     PMPEnable: 1
   sim_opts: +enable_irq_nmi_seq=1
 
+- test: bp_skid_trap_test
+  desc: >
+    With the branch predictor on, an ecall or an illegal instruction at 4-
+    and 2-byte alignment is followed by a backward, predicted-taken branch.
+    The trap handler must run before the branch.
+  iterations: 1
+  test_srcs: bp_skid_trap_test/bp_skid_trap_test.S
+  config: riscv-tests
+  rtl_params:
+    BranchPredictor: 1
+
+- test: bp_skid_ecall_umode_test
+  desc: >
+    With the branch predictor on, a U-mode ecall is followed by a backward,
+    predicted-taken jump. The jump must be discarded and must not run in
+    M-mode before the handler.
+  iterations: 1
+  test_srcs: bp_skid_ecall_umode_test/bp_skid_ecall_umode_test.S
+  config: riscv-tests
+  rtl_params:
+    BranchPredictor: 1
+
 - test: smrnmi_internal_nmi_test
   desc: >
     smrnmi_test, followed by an internal NMI from a load with bad
