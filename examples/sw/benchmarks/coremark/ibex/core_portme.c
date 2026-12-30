@@ -180,11 +180,20 @@ void portable_fini(core_portable *p) {
 #endif
 
   CORE_TICKS elapsed = get_time();
+#if HAS_FLOAT
   float coremark_mhz;
 
   coremark_mhz = (1000000.0f * (float)ITERATIONS) / elapsed;
 
   ee_printf("CoreMark / MHz: %f\n", coremark_mhz);
+#else
+  // Integer division only, with three decimal places.
+  ee_u32 coremark_mhz_int = (1000000u * ITERATIONS) / elapsed;
+  ee_u32 coremark_mhz_frac =
+      (1000000u * ITERATIONS) % elapsed * 1000u / elapsed;
+
+  ee_printf("CoreMark / MHz: %d.%03d\n", coremark_mhz_int, coremark_mhz_frac);
+#endif
 
   p->portable_id = 0;
 }

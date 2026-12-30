@@ -21,7 +21,7 @@ LINKER_SCRIPT        = $(SIMPLE_SYSTEM_COMMON)/link.ld
 OUTFLAG = -o
 # Flag : CC
 #	Use this flag to define compiler to use
-CC = riscv32-unknown-elf-gcc
+CC = riscv32-unknown-elf-clang
 # Flag : LD
 #	Use this flag to define compiler to use
 LD = riscv32-unknown-elf-ld
@@ -30,9 +30,13 @@ LD = riscv32-unknown-elf-ld
 AS = riscv32-unknown-elf-as
 # Flag : CFLAGS
 #	Use this flag to define compiler options. Note, you can add compiler options from the command line using XCFLAGS="other flags"
-PORT_CFLAGS = -g -march=$(RV_ISA) -mabi=ilp32 -static -mcmodel=medlow -mtune=sifive-3-series \
-  -O3 -falign-functions=16 -funroll-all-loops \
-	-finline-functions -falign-jumps=4 \
+# The optimizations are those of the former GCC build: -funroll-loops -mllvm
+# -unroll-runtime and -mtune=sifive-e31 stand in for -funroll-all-loops and
+# -mtune=sifive-3-series, DFA jump threading for GCC's jump threading through
+# the state machine. Clang has no -falign-jumps.
+PORT_CFLAGS = -g -march=$(RV_ISA) -mabi=ilp32 -static -mcmodel=medlow -mtune=sifive-e31 \
+  -O3 -falign-functions=16 -funroll-loops -mllvm -unroll-runtime \
+  -finline-functions -mllvm -enable-dfa-jump-thread \
   -nostdlib -nostartfiles -ffreestanding -mstrict-align \
 	-DTOTAL_DATA_SIZE=2000 -DMAIN_HAS_NOARGC=1 \
 	-DPERFORMANCE_RUN=1
@@ -55,11 +59,11 @@ ASFLAGS =
 OFLAG 	= -o
 COUT   	= -c
 
-LFLAGS_END = -T $(LINKER_SCRIPT) -Xlinker -Map=$(OPATH)coremark.map -lm -lgcc
+LFLAGS_END = -T $(LINKER_SCRIPT) -Xlinker -Map=$(OPATH)coremark.map
 # Flag : PORT_SRCS
 # 	Port specific source files can be added here
 #	You may also need cvt.c if the fcvt functions are not provided as intrinsics by your compiler!
-PORT_SRCS = $(PORT_DIR)/core_portme.c $(PORT_DIR)/ee_printf.c ./barebones/cvt.c $(CRT0) $(EXT_SRCS)
+PORT_SRCS = $(PORT_DIR)/core_portme.c $(PORT_DIR)/ee_printf.c $(CRT0) $(EXT_SRCS)
 vpath %.c $(PORT_DIR)
 vpath %.s $(PORT_DIR)
 
@@ -90,7 +94,7 @@ $(OPATH)$(PORT_DIR)/%$(OEXT) : %.s
 .PHONY : port_clean port_prebuild port_postbuild port_prerun port_postrun port_preload port_postload
 
 port_postbuild:
-	riscv32-unknown-elf-objdump -SD $(OPATH)coremark.elf > $(OPATH)coremark.dis
+	llvm-objdump -SD --no-print-imm-hex $(OPATH)coremark.elf > $(OPATH)coremark.dis
 	riscv32-unknown-elf-objcopy -O binary $(OPATH)coremark.elf $(OPATH)coremark.bin
 	srec_cat $(OPATH)coremark.bin -binary -offset 0x0000 -byte-swap 4 -o  $(OPATH)coremark.vmem -vmem
 

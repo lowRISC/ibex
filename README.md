@@ -34,7 +34,7 @@ These are configurations on which lowRISC is focusing for performance evaluation
 | Config | "micro" | "small" | "maxperf" | "maxperf-pmp-bmfull" |
 | ------ | ------- | --------| ----------| -------------------- |
 | Features | RV32EC | RV32IMC, 3 cycle mult | RV32IMC, 1 cycle mult, Branch target ALU, Writeback stage | RV32IMCB, 1 cycle mult, Branch target ALU, Writeback stage, 16 PMP regions |
-| Performance (CoreMark/MHz) | 0.904 | 2.47 | 3.13 | 3.13 |
+| Performance (CoreMark/MHz) | 0.904 | 2.63 | 3.41 | 3.41 |
 | Area - Yosys (kGE) | 16.85 | 26.60 | 32.48 | 66.02 |
 | Area - Commercial (estimated kGE) | ~15 | ~24 | ~30 | ~61 |
 | Verification status | Red | Green | Green | Green |
