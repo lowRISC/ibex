@@ -61,6 +61,8 @@ Controlling the counters from software
 By default, all available counters are enabled after reset.
 They can be individually enabled/disabled by overwriting the corresponding bit in the ``mcountinhibit`` CSR at address ``0x320`` as described in the RISC-V Privileged Specification, version 1.11 (see Machine Counter-Inhibit CSR, Section 3.1.13).
 In particular, to enable/disable ``mcycle(h)``, bit 0 must be written. For ``minstret(h)``, it is bit 2. For event counter ``mhpmcounterX(h)``, it is bit X.
+A CSR instruction that writes ``mcountinhibit`` is counted in ``minstret(h)`` according to the value before the write: an instruction that sets bit 2 (IR) is counted, an instruction that clears it is not.
+The RISC-V Privileged Specification leaves this case open.
 
 The lower 32 bits of all counters can be accessed through the base register, whereas the upper 32 bits are accessed through the ``h``-register.
 Reads to all these registers are non-destructive.

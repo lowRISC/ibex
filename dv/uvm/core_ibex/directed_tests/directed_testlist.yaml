@@ -151,6 +151,23 @@
     RV32ZC: ["ibex_pkg::RV32ZcaZcmp", "ibex_pkg::RV32ZcaZcbZcmp"]
   sim_opts: +disable_cosim=1
 
+- test: minstret_exact
+  desc: >
+    minstret counts exactly the instructions retired. Each check brackets
+    a short sequence between two minstret reads and compares the difference
+    with the instructions that retire in between: plain, branches and
+    jumps, loads and stores, multiply and divide, fences and CSR writes,
+    compressed, cm.push and cm.pop, and traps. Writes to minstret and to
+    mcountinhibit.IR are checked after a load and a divide, in four passes.
+    The test checks itself, with cosim off.
+  iterations: 1
+  test_srcs: minstret_exact/minstret_exact.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    RV32ZC: ["ibex_pkg::RV32ZcaZcmp", "ibex_pkg::RV32ZcaZcbZcmp"]
+  sim_opts: +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_cap_basic
   desc: >
     Runs in CHERIoT mode from reset. Derives a 16-byte capability from the
