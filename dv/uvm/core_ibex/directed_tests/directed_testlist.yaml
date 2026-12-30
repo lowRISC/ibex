@@ -126,6 +126,20 @@
     SecureIbex: 1
   sim_opts: +enable_irq_nmi_seq=1 +expect_intg_err=1
 
+- test: cheriot_debug_scr_test
+  desc: >
+    In CHERIoT debug mode a read of an unimplemented special capability
+    register must take the debug exception vector. Check the exception
+    and resume with dret.
+  iterations: 1
+  test_srcs: cheriot_debug_scr_test/cheriot_debug_scr_test.S
+  config: riscv-tests
+  rtl_test: core_ibex_debug_halt_once_test
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1 +enable_debug_seq=1
+
 - test: smrnmi_debug_test
   desc: >
     dcsr.nmip reports a pending NMI. An NMI is taken neither in debug mode
