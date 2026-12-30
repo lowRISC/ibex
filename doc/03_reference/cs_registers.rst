@@ -825,6 +825,11 @@ Hardware automatically updates this register whenever a store is issued to an ad
 This effectively tracks the maximum stack depth.
 The lower 4 bits are always zero (16-byte aligned).
 
+A store that crosses a word boundary is sent as two requests, and the address of each request is compared with the window.
+If ``mshwm`` is above ``mshwmb``, a permitted word store to ``mshwmb - 1`` therefore lowers ``mshwm`` to ``mshwmb``.
+The CHERIoT ISA compares only the lowest byte address and leaves ``mshwm`` unchanged in this case.
+Ibex deliberately also counts the second request, so that ``mshwm`` covers every byte written in the window.
+
 Because the reset value is ``0x0`` the hardware update condition ``addr < mshwm`` can never be satisfied at reset.
 Software must write an initial value (typically the top of the stack region) to ``mshwm`` before hardware tracking takes effect.
 
@@ -843,7 +848,7 @@ Any access in RV32I mode will trigger an illegal instruction exception.
 Accessing this register also requires ``PCC.PERMIT_ACCESS_SYSTEM_REGISTERS``, without it a CHERIoT exception is raised.
 
 Configures the lower bound (bottom) of the tracked stack region.
-Stores to addresses below ``mshwmb`` are outside the tracked region and do not update ``mshwm``.
+Stores that write only below ``mshwmb`` are outside the tracked region and do not update ``mshwm``.
 The lower 4 bits are always zero (16-byte aligned).
 
 .. _cheriot-scrs:
