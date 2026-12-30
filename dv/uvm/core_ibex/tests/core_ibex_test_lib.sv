@@ -809,6 +809,123 @@ class core_ibex_reset_test extends core_ibex_base_test;
 
 endclass
 
+// Asserts and releases reset while clk_i is stopped, as a power glitch during sleep does, so no
+// clock edge sees the reset. The program then runs again from the start.
+class core_ibex_reset_clk_stopped_test extends core_ibex_base_test;
+
+  `uvm_component_utils(core_ibex_reset_clk_stopped_test)
+  `uvm_component_new
+
+  local virtual core_ibex_rvfi_if rvfi;
+  local bit stopped, second_pass;
+  local int unsigned reset_edges;
+
+  virtual function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+    // Only this test may restart fetch after the first boot drains.
+    cfg.disable_fetch_enable_seq = 1;
+  endfunction
+
+  // The agents sample reset on clock edges. Count accepted requests until every
+  // response has arrived, including requests granted while fetch is turning off.
+  local task track_bus(virtual ibex_mem_intf bus, ref int unsigned pending);
+    forever begin
+      @(bus.monitor_cb);
+      if ($isunknown(bus.monitor_cb.request) || $isunknown(bus.monitor_cb.rvalid) ||
+          (bus.monitor_cb.request && $isunknown(bus.monitor_cb.grant))) begin
+        `uvm_fatal(`gfn, "Unknown memory handshake before stopped-clock reset")
+      end
+      if (bus.monitor_cb.rvalid) begin
+        if (!pending || bus.monitor_cb.spurious_response !== 1'b0) begin
+          `uvm_fatal(`gfn, "Unexpected memory response before stopped-clock reset")
+        end
+        pending--;
+      end
+      if (bus.monitor_cb.request && bus.monitor_cb.grant) pending++;
+    end
+  endtask
+
+  local task check_entry();
+    do @(rvfi.monitor_cb); while (rvfi.monitor_cb.valid !== 1'b1);
+    if (rvfi.monitor_cb.pc_rdata !== cosim_cfg.start_pc || rvfi.monitor_cb.trap !== 1'b0) begin
+      `uvm_fatal(`gfn, "First retirement did not start at the reset vector")
+    end
+    `uvm_info(`gfn, "Retired reset vector", UVM_LOW)
+  endtask
+
+  local task reset_between_boots();
+    bit omit_reset;
+    void'($value$plusargs("omit_stopped_reset=%0d", omit_reset));
+    // Enter on a falling edge. Observe the actual pins independently of the driver.
+    clk_vif.stop_clk();
+    stopped = 1;
+    #(clk_vif.clk_period_ps * 5 * 1ps);
+    if (!omit_reset) clk_vif.drive_rst_pin(1'b0);
+    #(clk_vif.clk_period_ps * 5 * 1ps);
+    if (!omit_reset) clk_vif.drive_rst_pin(1'b1);
+    #(clk_vif.clk_period_ps * 5 * 1ps);
+    if (reset_edges != 2) `uvm_fatal(`gfn, "Missing stopped-clock reset pulse")
+    `uvm_info(`gfn, "Observed reset assertion and release with clock stopped", UVM_LOW)
+    stopped = 0;
+    clk_vif.start_clk();
+    dut_vif.dut_cb.fetch_enable <= ibex_pkg::IbexMuBiOn;
+  endtask
+
+  // The program writes one result, then loops. Keep both boots under the base
+  // timeout and consume the first result before allowing the test to finish.
+  protected virtual task get_test_result(output bit result);
+    int unsigned instr_pending, data_pending;
+    if (!uvm_config_db#(virtual core_ibex_rvfi_if)::get(null, "", "rvfi_if", rvfi)) begin
+      `uvm_fatal(`gfn, "Cannot get rvfi_if")
+    end
+    // The base test waits 100 clocks. The top releases the initial reset
+    // by NBA on that edge or the next, depending on the assertion delay.
+    wait (clk_vif.rst_n === 1'b1);
+    `uvm_info(`gfn, "Initial reset released", UVM_LOW)
+    fork : watch_reset
+      forever begin
+        @(clk_vif.rst_n);
+        if (!stopped || reset_edges >= 2 || clk_vif.rst_n !== reset_edges[0]) begin
+          `uvm_fatal(`gfn, "Unexpected reset transition")
+        end
+        reset_edges++;
+      end
+      forever begin
+        @(posedge clk_vif.clk);
+        if (stopped) `uvm_fatal(`gfn, "Clock edge during stopped-clock reset")
+      end
+      begin
+        fork : first_boot
+          track_bus(imem_cfg.vif, instr_pending);
+          track_bus(dmem_cfg.vif, data_pending);
+          begin
+            check_entry();
+            super.get_test_result(result);
+            if (result != TEST_PASS) `uvm_fatal(`gfn, "First boot reported TEST_FAIL")
+            dut_vif.dut_cb.fetch_enable <= ibex_pkg::IbexMuBiOff;
+            do @(negedge clk_vif.clk);
+            while (dut_vif.fetch_enable !== ibex_pkg::IbexMuBiOff || instr_pending ||
+                   data_pending || imem_cfg.vif.request !== 0 || dmem_cfg.vif.request !== 0);
+            `uvm_info(`gfn, "First boot passed and both memory buses drained", UVM_LOW)
+          end
+        join_any
+        disable first_boot;
+        reset_between_boots();
+        check_entry();
+        super.get_test_result(result);
+        second_pass = result == TEST_PASS;
+      end
+    join_any
+    disable watch_reset;
+  endtask
+
+  virtual function void check_phase(uvm_phase phase);
+    super.check_phase(phase);
+    if (!second_pass) `uvm_error(`gfn, "Missing second boot PASS")
+  endfunction
+
+endclass
+
 // Performance counter test class
 class core_ibex_perf_test extends core_ibex_base_test;
 

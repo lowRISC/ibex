@@ -204,6 +204,21 @@
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
             +enable_irq_nmi_seq=1 +expect_cheriot_fatal_err=1
 
+- test: cheriot_reset_clk_stopped
+  desc: >
+    cheriot_cap_basic with the CHERIoT enables driven as registers that reset
+    Off. Require a passing signature before and after a reset pulse with the
+    clock stopped. Check the reset vector on both boots.
+  iterations: 1
+  test_srcs: cheriot_cap_basic/cheriot_cap_basic.S
+  config: riscv-tests
+  rtl_test: core_ibex_reset_clk_stopped_test
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +cheriot_enable_reg=1 +disable_cosim=1
+            +disable_spurious_dside_responses=1
+
 - test: dummy_instr_minstret_test
   desc: >
     Dummy instructions must not be counted in minstret: the minstret delta
