@@ -120,11 +120,12 @@ class ibex_cosim_scoreboard extends uvm_scoreboard;
       rvfi_port.get(rvfi_instr);
 
       if (rvfi_instr.irq_only) begin
-        // RVFI item is only notifying about new interrupts, not a retired instruction, so provide
-        // cosim with interrupt information and loop back to await the next item.
+        // RVFI item is only notifying about an interrupt the DUT took, not a retired instruction, so
+        // provide cosim with interrupt information and loop back to await the next item.
         riscv_cosim_set_nmi(cosim_handle, rvfi_instr.nmi);
         riscv_cosim_set_nmi_int(cosim_handle, rvfi_instr.nmi_int);
         riscv_cosim_set_mip(cosim_handle, rvfi_instr.pre_mip, rvfi_instr.pre_mip);
+        riscv_cosim_set_irq_taken(cosim_handle, rvfi_instr.pre_mip);
 
         continue;
       end

@@ -613,6 +613,22 @@ void SpikeCosim::set_mip(uint32_t pre_mip, uint32_t post_mip) {
   }
 }
 
+void SpikeCosim::set_irq_taken(uint32_t mip) {
+  state_t *state = processor->get_state();
+
+  // Nothing to do if `set_mip` or `set_nmi` already took it, which disabled
+  // interrupts.
+  if (!irqs_unmasked() ||
+      (!get_field(processor->get_csr(CSR_MSTATUS), MSTATUS_MIE) &&
+       state->prv == PRV_M)) {
+    return;
+  }
+
+  if (mip & state->mie->read()) {
+    early_interrupt_handle();
+  }
+}
+
 void SpikeCosim::early_interrupt_handle() {
   // Execute a spike step on the assumption an interrupt will occur so no new
   // instruction is executed just the state altered to reflect the interrupt.

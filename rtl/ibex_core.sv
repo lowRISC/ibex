@@ -1776,6 +1776,10 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   logic            captured_nmi_int;
   logic            captured_debug_req;
   logic            captured_valid;
+  logic            captured_taken;
+  logic            trap_commit;
+  logic            use_capture;
+  logic            rvfi_dummy_id_d;
 
   // RVFI extension for co-simulation support
   // debug_req and MIP captured at IF -> ID transition so one extra stage
@@ -1962,6 +1966,18 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   assign new_irq = irq_pending_o & (csr_mstatus_mie || (priv_mode_id == PRIV_LVL_U)) &
                    csr_mnstatus_nmie & ~debug_mode;
 
+  // The controller can still abandon a captured interrupt that drops before IRQ_TAKEN, so the
+  // captured state only applies to the next instruction once the controller commits to the trap.
+  assign trap_commit =
+      ((id_stage_i.controller_i.ctrl_fsm_cs == IRQ_TAKEN) & id_stage_i.controller_i.handle_irq) |
+      (id_stage_i.controller_i.ctrl_fsm_cs == DBG_TAKEN_IF);
+
+  // Dummy instructions never retire on RVFI, so they neither use nor clear the captured state.
+  assign rvfi_dummy_id_d = if_stage_i.instr_new_id_d ? if_stage_i.stall_dummy_instr :
+                                                       dummy_instr_id;
+  assign use_capture = (~instr_valid_id | dummy_instr_id) & captured_valid &
+                       (captured_taken | rvfi_irq_valid);
+
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
       captured_valid     <= 1'b0;
@@ -1969,8 +1985,13 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
       captured_nmi       <= 1'b0;
       captured_nmi_int   <= 1'b0;
       captured_debug_req <= 1'b0;
+      captured_taken     <= 1'b0;
       rvfi_irq_valid     <= 1'b0;
     end else  begin
+      if (trap_commit) begin
+        captured_taken <= 1'b1;
+      end
+
       // Capture when ID stage has emptied out and something occurs that will cause a trap and we
       // haven't yet captured
       //
@@ -1986,23 +2007,30 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
         captured_nmi_int   <= id_stage_i.controller_i.irq_nm_int;
         captured_mip       <= cs_registers_i.mip;
         captured_debug_req <= debug_req_i;
+        // A new capture waits for its own commit, unless this cycle enters debug for it.
+        captured_taken     <= (id_stage_i.controller_i.ctrl_fsm_cs == DBG_TAKEN_IF) & debug_req_i;
       end
 
-      // When the pipeline has emptied in preparation for handling a new interrupt send
-      // a notification up the RVFI pipeline. This is used by the cosim to deal with cases where an
+      // When the controller commits to a new interrupt send a notification up the RVFI pipeline,
+      // with the state of the interrupt lines in that cycle, as the controller uses it to pick the
+      // interrupt. This is used by the cosim to deal with cases where an
       // interrupt occurs before another interrupt or debug request but both occur before the first
       // instruction of the handler is executed and retired (where the cosim will see all the
       // interrupts and debug requests at once with no way to determine which occurred first).
-      if (~instr_valid_id & ~new_debug_req & (new_irq | new_nmi | new_nmi_int) & ready_wb &
-          ~captured_valid) begin
-        rvfi_irq_valid <= 1'b1;
+      if ((id_stage_i.controller_i.ctrl_fsm_cs == IRQ_TAKEN) & id_stage_i.controller_i.handle_irq &
+          ~instr_valid_id & ready_wb & ~captured_taken) begin
+        rvfi_irq_valid   <= 1'b1;
+        captured_mip     <= cs_registers_i.mip;
+        captured_nmi     <= irq_nm_i;
+        captured_nmi_int <= id_stage_i.controller_i.irq_nm_int;
       end else begin
         rvfi_irq_valid <= 1'b0;
       end
 
       // Capture cleared out as soon as a new instruction appears in ID
-      if (if_stage_i.instr_valid_id_d) begin
+      if (if_stage_i.instr_valid_id_d & ~rvfi_dummy_id_d) begin
         captured_valid <= 1'b0;
+        captured_taken <= 1'b0;
       end
     end
   end
@@ -2020,16 +2048,13 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
       rvfi_ext_stage_nmi_int[0]   <= '0;
       rvfi_ext_stage_debug_req[0] <= '0;
       rvfi_ext_stage_irq_valid[0] <= '0;
-    end else if ((if_stage_i.instr_valid_id_d & if_stage_i.instr_new_id_d) | rvfi_irq_valid) begin
-      rvfi_ext_stage_pre_mip[0]   <= instr_valid_id | ~captured_valid ? cs_registers_i.mip :
-                                                                        captured_mip;
-      rvfi_ext_stage_nmi[0]       <= instr_valid_id | ~captured_valid ? irq_nm_i :
-                                                                        captured_nmi;
-      rvfi_ext_stage_nmi_int[0]   <=
-        instr_valid_id | ~captured_valid ? id_stage_i.controller_i.irq_nm_int :
-                                           captured_nmi_int;
-      rvfi_ext_stage_debug_req[0] <= instr_valid_id | ~captured_valid ? debug_req_i        :
-                                                                        captured_debug_req;
+    end else if ((if_stage_i.instr_valid_id_d & if_stage_i.instr_new_id_d &
+                  ~if_stage_i.stall_dummy_instr) | rvfi_irq_valid) begin
+      rvfi_ext_stage_pre_mip[0]   <= use_capture ? captured_mip : cs_registers_i.mip;
+      rvfi_ext_stage_nmi[0]       <= use_capture ? captured_nmi : irq_nm_i;
+      rvfi_ext_stage_nmi_int[0]   <= use_capture ? captured_nmi_int :
+                                                   id_stage_i.controller_i.irq_nm_int;
+      rvfi_ext_stage_debug_req[0] <= use_capture ? captured_debug_req : debug_req_i;
       rvfi_ext_stage_irq_valid[0] <= rvfi_irq_valid;
     end
   end
