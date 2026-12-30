@@ -1,0 +1,83 @@
+diff --git a/src/QuickCheckVEngine/Templates/GenAll.hs b/src/QuickCheckVEngine/Templates/GenAll.hs
+index ea1d01a7..e0224cb6 100644
+--- a/src/QuickCheckVEngine/Templates/GenAll.hs
++++ b/src/QuickCheckVEngine/Templates/GenAll.hs
+@@ -43,7 +43,10 @@ import QuickCheckVEngine.Templates.Utils.FP
+ import QuickCheckVEngine.Templates.Utils.General
+ 
+ genAll :: Template
+-genAll = readParams $ \params -> random $ do
++genAll = genAllWithSCRs [28, 29, 30, 31]
++
++genAllWithSCRs :: [Integer] -> Template
++genAllWithSCRs specialRegs = readParams $ \params -> random $ do
+   imm     <- bits 12
+   csrIdx  <- csr (csrFilter params)
+   src1    <- src
+@@ -62,7 +65,7 @@ genAll = readParams $ \params -> random $ do
+                           0x17,0x1f]
+   uimm    <- bits 5
+   offset  <- memOffset
+-  srcScr  <- elements [28, 29, 30, 31]
++  srcScr  <- elements specialRegs
+   let desc = archDesc params
+   let insts = [[ (8, instUniform (rv32_i_arith src1 src2 dest imm longImm))
+                , (8, instUniform (rv32_i_ctrl src1 src2 dest imm longImm))
+diff --git a/src/QuickCheckVEngine/Templates/GenInterrupt.hs b/src/QuickCheckVEngine/Templates/GenInterrupt.hs
+index 48b8afe8..ca30251a 100644
+--- a/src/QuickCheckVEngine/Templates/GenInterrupt.hs
++++ b/src/QuickCheckVEngine/Templates/GenInterrupt.hs
+@@ -48,7 +48,7 @@ import QuickCheckVEngine.Template
+ import QuickCheckVEngine.Templates.Utils.General
+ import QuickCheckVEngine.Templates.GenAll
+ import Data.Bits
+-import Test.QuickCheck (Gen, choose, elements, frequency, oneof)
++import Test.QuickCheck (Gen, choose, elements, frequency, oneof, suchThat)
+ 
+ msiFixedTest :: Template
+ msiFixedTest = random $ do
+@@ -118,7 +118,8 @@ genInterruptTest = readParams $ \p ->
+ trapVectorCheri :: Template
+ trapVectorCheri = random $ do
+   tmp1 <- tmpReg
+-  tmp2 <- tmpReg
++  -- Keep the capability derived from PCC live while building the integer offset.
++  tmp2 <- tmpReg `suchThat` (/= tmp1)
+   tmp3 <- tmpReg
+   imm  <- bits 12
+   return $ noShrink $ instSeq
+@@ -186,7 +187,7 @@ irqEvent cheri = random $ do
+       -- mcause first: RVFI carries no cause, but the register write is compared with the model,
+       -- so taking a different interrupt than the model shows even where every cause has the same
+       -- handler address (MTCC).
+-      handler = mconcat [noShrink $ inst $ csrrs tmp mcause 0, genAll, noShrink $ inst mret]
++      handler = mconcat [noShrink $ inst $ csrrs tmp mcause 0, irqBackground, noShrink $ inst mret]
+       enables = case kind of
+         Plain       -> mconcat [mieFor ch enabled, globalMie]
+         Two         -> mconcat [setMie ch, setMie other, inst $ csrrci 0 mstatus 8]
+@@ -210,18 +211,22 @@ irqEvent cheri = random $ do
+       after = if taken then handler else mempty
+       toMachine = noShrink $ inst ecall
+   return $ if umode
+-    then mconcat [ toMachine, noShrink enables, enterUMode tmp, event, after, genAll
++    then mconcat [ toMachine, noShrink enables, enterUMode tmp, event, after, irqBackground
+                  , noShrink $ inst ecall ]
+-    else mconcat [ toMachine, body, after, genAll ]
++    else mconcat [ toMachine, body, after, irqBackground ]
+   where channels = [3, 7, 11]
+ 
++-- Keep MTCC available to deliver the next interrupt. Other generators exercise writes to MTCC.
++irqBackground :: Template
++irqBackground = genAllWithSCRs [29, 30, 31]
++
+ -- | The instruction retired before the interrupt request.
+ precede :: Gen Template
+ precede = do
+   rd  <- tmpReg
+   rs1 <- tmpReg
+   rs2 <- tmpReg
+-  frequency [ (3, return genAll)
++  frequency [ (3, return irqBackground)
+             , (2, return $ instUniform [ M.mul rd rs1 rs2, M.div rd rs1 rs2, M.divu rd rs1 rs2
+                                        , M.rem rd rs1 rs2 ])
+             , (1, return mempty) ]
