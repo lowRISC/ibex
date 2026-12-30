@@ -185,6 +185,482 @@ def add_configs_and_handwritten_directed_tests():
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_reset_roots_test
+  desc: >
+    Runs in CHERIoT mode from reset. Checks every field of the root
+    capabilities in mtcc, mtdc, mscratchc and pcc: tag, object type, base,
+    length, permissions and, for mtdc and mscratchc, address.
+  iterations: 1
+  test_srcs: cheriot_reset_roots_test/cheriot_reset_roots_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_csub_test
+  desc: >
+    Runs in CHERIoT mode from reset. CSub returns the difference of the
+    addresses of its operands as an untagged integer, for tagged, untagged,
+    bounded and out-of-bounds operands, with wrap-around and register aliasing.
+  iterations: 1
+  test_srcs: cheriot_csub_test/cheriot_csub_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_cap_fields_test
+  desc: >
+    Runs in CHERIoT mode from reset. CGetHigh and CSetHigh move the metadata
+    of a capability through an integer register, and CAndPerm masks the
+    permissions of the memory root.
+  iterations: 1
+  test_srcs: cheriot_cap_fields_test/cheriot_cap_fields_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_illegal_get_test
+  desc: >
+    Runs in CHERIoT mode from reset. Every rs2 value of the single-source
+    CHERIoT instructions that CHERIoT does not define, CGetOffset among them,
+    raises an illegal-instruction exception with mtval 0 and leaves rd
+    unwritten.
+  iterations: 1
+  test_srcs: cheriot_illegal_get_test/cheriot_illegal_get_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_crrl_cram_test
+  desc: >
+    Runs in CHERIoT mode from reset. CRRL and CRAM at the exponent edges, as
+    in CHERIoT-Sail, and CSetBoundsExact with the aligned base and rounded
+    length they give, which keeps the tag where the unaligned base does not.
+  iterations: 1
+  test_srcs: cheriot_crrl_cram_test/cheriot_crrl_cram_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_cap_compare_test
+  desc: >
+    Runs in CHERIoT mode from reset. CGetTop returns the saturated top,
+    CSetEqualExact detects a difference in each field, and CTestSubset
+    compares tags, bounds and permissions with CHERIoT-Sail's operand order.
+  iterations: 1
+  test_srcs: cheriot_cap_compare_test/cheriot_cap_compare_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_setbounds_test
+  desc: >
+    Runs in CHERIoT mode from reset. CSetBounds from cursors inside, at and
+    above the top, on small, large and sealed sources, CSetBoundsImm with an
+    unsigned immediate, and the exact and round-down variants, with
+    CHERIoT-Sail's tag, base and length.
+  iterations: 1
+  test_srcs: cheriot_setbounds_test/cheriot_setbounds_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_repr_window_test
+  desc: >
+    Runs in CHERIoT mode from reset. CSetAddr, CIncAddr and CIncAddrImm move
+    the cursor to every byte within 10 of both edges of the representable
+    window, for three exponents; the tag stays only inside the window.
+  iterations: 1
+  test_srcs: cheriot_repr_window_test/cheriot_repr_window_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_seal_test
+  desc: >
+    Runs in CHERIoT mode from reset. CSeal at the edges of the permitted
+    otypes for executable and data sources and in each failing arm, and
+    CUnseal in each failing arm, with the authority's bounds, the global
+    permission of the result and a sentry, as in CHERIoT-Sail.
+  iterations: 1
+  test_srcs: cheriot_seal_test/cheriot_seal_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_sealed_immutable_test
+  desc: >
+    Runs in CHERIoT mode from reset. Every instruction that changes the
+    address or bounds clears the tag of a sealed source, AUICGP clears it
+    when c3 is sealed, and CAndPerm keeps it only when the mask clears no
+    permission other than GL.
+  iterations: 1
+  test_srcs: cheriot_sealed_immutable_test/cheriot_sealed_immutable_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_cjalr_fault_test
+  desc: >
+    Runs in CHERIoT mode from reset. CJALR faults on the null, an untagged,
+    a non-executable and a wrongly sealed capability, with CHERIoT-Sail's
+    cause order and the allowed sentry types of each register pair, leaves
+    cd unwritten and reports cs1 in mtval; a sentry call and return run
+    without a trap.
+  iterations: 1
+  test_srcs: cheriot_cjalr_fault_test/cheriot_cjalr_fault_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_hwm_test
+  desc: >
+    Runs in CHERIoT mode from reset. The stack high-water-mark CSRs reset to
+    0 and drop bits [3:0] on every kind of write; each store kind inside the
+    window lowers mshwm to its 16-byte granule, and loads and stores outside
+    the window leave it unchanged.
+  iterations: 1
+  test_srcs: cheriot_hwm_test/cheriot_hwm_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_scr_legalize_test
+  desc: >
+    Runs in CHERIoT mode from reset. Writes to MTCC and MEPCC clear the
+    address bits each needs aligned and keep the tag only for an aligned,
+    unsealed, executable value, as in CHERIoT-Sail; a sealed value keeps its
+    otype.
+  iterations: 1
+  test_srcs: cheriot_scr_legalize_test/cheriot_scr_legalize_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_legacy_csr_test
+  desc: >
+    Runs in CHERIoT mode from reset. Every Zicsr access to the legacy mtvec
+    and mepc CSRs is an illegal instruction with mtval 0, leaves rd
+    unwritten and leaves MTCC unchanged.
+  iterations: 1
+  test_srcs: cheriot_legacy_csr_test/cheriot_legacy_csr_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_sr_fault_test
+  desc: >
+    Runs in CHERIoT mode from reset. Without the SR permission, CSR and SCR
+    accesses and MRET fault with the CHERIoT-Sail mtval and write nothing;
+    accesses that are illegal anyway are illegal instructions first.
+  iterations: 1
+  test_srcs: cheriot_sr_fault_test/cheriot_sr_fault_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_minstret_test
+  desc: >
+    Runs in CHERIoT mode from reset. minstret and instret count exactly the
+    instructions retired: CHERI instructions once each, an instruction that
+    traps not at all, with and without the SR permission.
+  iterations: 1
+  test_srcs: cheriot_minstret_test/cheriot_minstret_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_illegal_sweep_test
+  desc: >
+    Runs in CHERIoT mode from reset. Every reserved encoding class, 32-bit
+    and 16-bit, is an illegal instruction with mtval 0 and MEPCC at the
+    encoding, as in CHERIoT-Sail.
+  iterations: 1
+  test_srcs: cheriot_illegal_sweep_test/cheriot_illegal_sweep_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_zcb_test
+  desc: >
+    Runs in CHERIoT mode from reset. The Zcb instructions give the values of
+    the instructions they stand for; Zcb loads and stores are authorised by
+    the capability in rs1', with tag, bounds and permission faults.
+  iterations: 1
+  test_srcs: cheriot_zcb_test/cheriot_zcb_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_enable_switch_test
+  desc: >
+    Starts in RISC-V mode. After the program writes to 0x80200000, the bench
+    raises cheriot_enable_i; auipc then gives a tagged capability, and the
+    value of an auipc before the switch is untagged.
+  iterations: 1
+  test_srcs: cheriot_enable_switch_test/cheriot_enable_switch_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable_on_write=80200000 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_legacy_mode_test
+  desc: >
+    The CHERIoT build with cheriot_enable_i never raised: integer loads,
+    stores, auipc and jal work as on RV32, and every CHERIoT-only encoding
+    is an illegal instruction with the encoding in mtval.
+  iterations: 1
+  test_srcs: cheriot_legacy_mode_test/cheriot_legacy_mode_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_dummy_instr_test
+  desc: >
+    Runs in CHERIoT mode from reset with dummy instructions at the highest
+    rate. minstret does not count them, a held capability and CIncAddrImm
+    results are unchanged, and x0 reads as the null capability.
+  iterations: 1
+  test_srcs: cheriot_dummy_instr_test/cheriot_dummy_instr_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_pmp_gated_test
+  desc: >
+    Locks PMP entries with no permissions over address 0, a buffer and a
+    code block in RISC-V mode, where they fault. After the program writes to
+    0x80200000 the bench raises cheriot_enable_i; loads, stores and fetches
+    there must then work.
+  iterations: 1
+  test_srcs: cheriot_pmp_gated_test/cheriot_pmp_gated_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable_on_write=80200000 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_enable_one_way_test
+  desc: >
+    Must fail. Switches to CHERIoT mode with +cheriot_enable_on_write, then
+    the bench lowers cheriot_enable_i again after a write to 0x80200010. The
+    pin is one-way, and CheriotEnableOneWaySwitch must be the only error.
+  iterations: 1
+  test_srcs: cheriot_enable_one_way_test/cheriot_enable_one_way_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable_on_write=80200000 +cheriot_disable_on_write=80200010 +disable_cosim=1 +disable_spurious_dside_responses=1
+  expected_failure:
+    message: CheriotEnableOneWaySwitch
+    reason: the pin drops after the switch, which the one-way assertion must catch
+
+- test: cheriot_irq_loop_test
+  desc: >
+    A branch or CJAL to itself at the base of a 2- or 4-byte PCC, ended only
+    by an interrupt raised with +irq_on_write; MEPCC keeps the loop's PCC.
+    Calls through interrupt-disabling and -enabling sentries hold or take a
+    pending interrupt, and each return restores mstatus.MIE.
+  iterations: 1
+  test_srcs: cheriot_irq_loop_test/cheriot_irq_loop_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +irq_on_write=80200040 +irq_on_write_delay=1000 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_irq_cheri_test
+  desc: >
+    Timer, software and external interrupts raised with +irq_on_write during
+    bursts of CSC, CLC, capability arithmetic and misaligned accesses. The
+    handler checks cause, mtval and mstatus; every capability and value the
+    bursts make must be unchanged by the interrupts.
+  iterations: 1
+  test_srcs: cheriot_irq_cheri_test/cheriot_irq_cheri_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +irq_on_write=80200040 +irq_on_write_delay=300 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_bus_err_test
+  desc: >
+    Bus errors in CHERIoT mode, placed on one word at a time with
+    +err_on_write: aligned and misaligned loads and stores with the error on
+    either half, both beats of CLC and CSC, an aligned fetch and a fetch whose
+    second half fails. Checks mcause, mtval and mepcc, and that a faulting
+    load or CLC leaves its destination unchanged.
+  iterations: 1
+  test_srcs: cheriot_bus_err_test/cheriot_bus_err_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +err_on_write=80200050 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_zero_len_test
+  desc: >
+    Zero-length and zero-permission capabilities, with expected values from
+    CHERIoT-Sail: field reads, bounds and address operations that keep or
+    clear the tag, loads, stores, CLC and CSC through them with the CHERI
+    cause and its priority, CJALR to a zero-length and to a permission-less
+    target, and CSeal and CUnseal with zero-length and permission-less
+    authorities.
+  iterations: 1
+  test_srcs: cheriot_zero_len_test/cheriot_zero_len_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_debug_bypass_test
+  desc: >
+    Debug mode in CHERIoT mode: on the bench's single halt request DEPCC
+    must be the tagged PCC at dpc, and loads, stores and a CLC through
+    untagged, zero-length, store-less and sealed authorities complete
+    without an exception. After dret the same accesses fault with the CHERI
+    cause in mtval.
+  iterations: 1
+  test_srcs: cheriot_debug_bypass_test/cheriot_debug_bypass_test.S
+  config: riscv-tests
+  rtl_test: core_ibex_debug_halt_once_test
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1 +enable_debug_seq=1
+
+- test: cheriot_debug_step_test
+  desc: >
+    Debug mode in CHERIoT mode: DScratchC0 and DScratchC1 keep capabilities,
+    ebreak with dcsr.ebreakm and a single step enter debug mode with the
+    right cause and DEPCC, dret to an untagged DEPCC faults on the first
+    fetch, and the debug SCRs are illegal outside debug mode.
+  iterations: 1
+  test_srcs: cheriot_debug_step_test/cheriot_debug_step_test.S
+  config: riscv-tests
+  rtl_test: core_ibex_debug_halt_once_test
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1 +enable_debug_seq=1
+
+- test: cheriot_fetch_bounds_test
+  desc: >
+    PCC bounds at instruction fetch, with expected values from CHERIoT-Sail:
+    sequential fetch reaching the top, 32-bit and 16-bit instructions at
+    top - 2 in both word alignments, a taken branch past the top, CJAL and
+    CJALR to targets at the top and below the base, and MRET to an MEPCC at
+    its top. Each fault must report mtval 0x401 at the instruction's address
+    with MEPCC untagged, and run nothing out of bounds.
+  iterations: 1
+  test_srcs: cheriot_fetch_bounds_test/cheriot_fetch_bounds_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_branch_bounds_test
+  desc: >
+    Taken BEQ, CJAL, C.BEQZ and C.J at the base of exact PCCs, with the top
+    0 and 2 modulo 4, to targets 4 and 2 bytes below the base, 2 bytes below
+    the top, at the top and above it. Only the target below the top may run;
+    every other target must fault at its own fetch with mtval 0x401 and
+    MEPCC untagged, as CHERIoT-Sail specifies.
+  iterations: 1
+  test_srcs: cheriot_branch_bounds_test/cheriot_branch_bounds_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_tag_clear_test
+  desc: >
+    Integer ALU, multiply and divide, CSR, CGetAddr/CGetLen and integer load
+    results clear the tag and metadata of the destination register, both
+    forwarded and from the register file. CMove keeps every field, and CSC
+    then CLC keep the address and metadata.
+  iterations: 1
+  test_srcs: cheriot_tag_clear_test/cheriot_tag_clear_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_addr_ends_test
+  desc: >
+    The ends of the address space under CHERIoT-Sail's rules: a CJAL at
+    0xfffffffc links to 0, a 32-bit instruction at 0xfffffffe runs under
+    the root PCC, CLC at 0xfffffff8 is in bounds against a top of 2^32 and
+    out of bounds against 0xfffffffc, and MRET to an untagged MEPCC at its
+    top faults on the tag rather than the bounds.
+  iterations: 1
+  test_srcs: cheriot_addr_ends_test/cheriot_addr_ends_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
+- test: cheriot_mc_perm_test
+  desc: >
+    CSC and CLC through an authority without the load/store-capability
+    permission, under CHERIoT-Sail's rules: a tagged capability faults and
+    leaves memory unchanged, untagged capabilities and c0 store, the store
+    permission is checked before it and the bounds after it, and CLC keeps
+    the address and metadata.
+  iterations: 1
+  test_srcs: cheriot_mc_perm_test/cheriot_mc_perm_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
