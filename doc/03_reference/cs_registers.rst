@@ -177,7 +177,7 @@ When the MRET instruction is executed, the value of MPIE will be stored back to 
 If you want to enable interrupt handling in your exception handler, set ``mstatus``.MIE to 1'b1 inside your handler code.
 
 Only Machine Mode and User Mode are supported.
-Any write to ``mstatus``.MPP of an unsupported value will be interpreted as Machine Mode.
+Any write to ``mstatus``.MPP of an unsupported value will be interpreted as User Mode.
 
 Machine ISA Register (misa)
 ---------------------------
@@ -643,7 +643,8 @@ Other bit fields read as zero.
 | 1:0   | WARL | **prv:** Privilege level the core was operating in when Debug    |
 |       |      | Mode was entered. May be modified by debugger to change          |
 |       |      | privilege level. Ibex allows transitions to all supported modes. |
-|       |      | (M- and U-Mode).                                                 |
+|       |      | (M- and U-Mode). A write of an unsupported value is              |
+|       |      | interpreted as U-Mode.                                           |
 +-------+------+------------------------------------------------------------------+
 
 Details of these configuration bits can be found in the RISC-V Debug Specification, version 0.13.2 (see Core Debug Registers, Section 4.8).
