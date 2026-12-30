@@ -185,6 +185,20 @@ def add_configs_and_handwritten_directed_tests():
     BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
 
+- test: cheriot_m_mode_test
+  desc: >
+    CHERIoT mode has no U-mode: misa.U reads 0, MPP and MNPP read as M and
+    stay M when software writes U, MPRV stays 0 when software sets it, and
+    two mrets in a row and an mnret all return to M. The test checks itself: the cosim does not model CHERIoT
+    yet.
+  iterations: 1
+  test_srcs: cheriot_m_mode_test/cheriot_m_mode_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: cheriot_nmi_test
   desc: >
     Resumable NMIs in CHERIoT mode: reset values of the NMI SCRs, an NMI
