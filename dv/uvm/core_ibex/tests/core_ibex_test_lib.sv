@@ -1186,6 +1186,10 @@ class core_ibex_directed_test extends core_ibex_debug_intr_basic_test;
   instr_t     seen_instr[$];
   bit [15:0]  seen_compressed_instr[$];
 
+  // Cycles to wait after the core setup, so that the core has started executing <main>. Tests that
+  // react to CSR accesses right after the setup set this to 0.
+  int unsigned main_start_delay = 50;
+
   virtual task send_stimulus();
     fork
       begin
@@ -1212,9 +1216,7 @@ class core_ibex_directed_test extends core_ibex_debug_intr_basic_test;
           // Wait for core initialization before starting the stimulus check loop - first write
           // to signature address is guaranteed to be core initialization info
           wait_for_core_setup();
-          // Wait for a little bit to guarantee that the core has started executing <main>
-          // before starting to generate stimulus for the core.
-          clk_vif.wait_clks(50);
+          clk_vif.wait_clks(main_start_delay);
           // Should be extended by derived classes.
           // DO NOT use this test class directly.
           fork
@@ -1529,6 +1531,14 @@ class core_ibex_irq_csr_test extends core_ibex_directed_test;
   `uvm_component_utils(core_ibex_irq_csr_test)
   `uvm_component_new
 
+  int unsigned num_irqs_sent;
+
+  virtual function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+    // The dummy CSR writes come right after the core setup, before <main>.
+    main_start_delay = 0;
+  endfunction
+
   virtual task check_stimulus();
     vseq.irq_raise_single_seq_h.max_delay = 0;
     // wait for a write to mstatus - should be in init code
@@ -1537,13 +1547,20 @@ class core_ibex_irq_csr_test extends core_ibex_directed_test;
           csr_vif.csr_cb.csr_op != CSR_OP_READ);
     // send interrupt immediately after detection
     send_irq_stimulus();
+    num_irqs_sent++;
     // wait for a write to mie - should be in init code
     wait (csr_vif.csr_cb.csr_access === 1'b1 &&
           csr_vif.csr_cb.csr_addr === CSR_MIE &&
           csr_vif.csr_cb.csr_op != CSR_OP_READ);
     // send interrupt immediately after detection
     send_irq_stimulus();
+    num_irqs_sent++;
   endtask
+
+  virtual function void check_phase(uvm_phase phase);
+    super.check_phase(phase);
+    `DV_CHECK_EQ(num_irqs_sent, 2, "Interrupts were not sent at both CSR writes")
+  endfunction
 
 endclass
 
@@ -1794,6 +1811,14 @@ class core_ibex_debug_csr_test extends core_ibex_directed_test;
   `uvm_component_utils(core_ibex_debug_csr_test)
   `uvm_component_new
 
+  int unsigned num_debug_reqs_sent;
+
+  virtual function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+    // The dummy CSR writes come right after the core setup, before <main>.
+    main_start_delay = 0;
+  endfunction
+
   virtual task check_stimulus();
     vseq.debug_seq_single_h.max_delay = 0;
     // wait for a dummy write to mstatus in init code
@@ -1801,12 +1826,19 @@ class core_ibex_debug_csr_test extends core_ibex_directed_test;
           csr_vif.csr_cb.csr_addr === CSR_MSTATUS &&
           csr_vif.csr_cb.csr_op != CSR_OP_READ);
     send_debug_stimulus(init_operating_mode, "Core did not trap to debug mode upon debug stimulus");
+    num_debug_reqs_sent++;
     // wait for a dummy write to mie in the init code
     wait (csr_vif.csr_cb.csr_access === 1'b1 &&
           csr_vif.csr_cb.csr_addr === CSR_MIE &&
           csr_vif.csr_cb.csr_op != CSR_OP_READ);
     send_debug_stimulus(init_operating_mode, "Core did not trap to debug mode upon debug stimulus");
+    num_debug_reqs_sent++;
   endtask
+
+  virtual function void check_phase(uvm_phase phase);
+    super.check_phase(phase);
+    `DV_CHECK_EQ(num_debug_reqs_sent, 2, "Debug requests were not sent at both CSR writes")
+  endfunction
 
 endclass
 
@@ -2074,14 +2106,28 @@ class core_ibex_invalid_csr_test extends core_ibex_directed_test;
   `uvm_component_utils(core_ibex_invalid_csr_test)
   `uvm_component_new
 
+  int unsigned num_illegal_csr_accesses;
+
+  virtual function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+    // The first illegal CSR access can be at the start of <main>.
+    main_start_delay = 0;
+  endfunction
+
   virtual task check_stimulus();
     forever begin
       // Wait for a CSR access
       wait (csr_vif.csr_cb.csr_access == 1'b1);
       check_illegal_insn($sformatf("Core did not treat access to CSR 0x%0x from %0s as illegal",
                                    csr_vif.csr_cb.csr_addr, init_operating_mode));
+      num_illegal_csr_accesses++;
     end
   endtask
+
+  virtual function void check_phase(uvm_phase phase);
+    super.check_phase(phase);
+    `DV_CHECK_NE(num_illegal_csr_accesses, 0, "The program made no illegal CSR access")
+  endfunction
 
 endclass
 

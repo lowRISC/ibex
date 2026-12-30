@@ -170,7 +170,9 @@ class riscv_instr extends uvm_object;
     if (cfg.no_fence == 0) begin
       basic_instr = {basic_instr, instr_category[SYNCH]};
     end
-    if ((cfg.no_csr_instr == 0) && (cfg.init_privileged_mode == MACHINE_MODE)) begin
+    // In a lower mode, only add CSR instructions if the test asks for invalid accesses.
+    if ((cfg.no_csr_instr == 0) &&
+        (cfg.init_privileged_mode == MACHINE_MODE || cfg.enable_access_invalid_csr_level)) begin
       basic_instr = {basic_instr, instr_category[CSR]};
     end
     if (cfg.no_wfi == 0) begin
