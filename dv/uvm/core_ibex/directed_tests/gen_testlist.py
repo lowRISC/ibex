@@ -224,6 +224,21 @@ def add_configs_and_handwritten_directed_tests():
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
             +enable_irq_nmi_seq=1 +expect_cheriot_fatal_err=1
 
+- test: cheriot_wb_fault
+  desc: >
+    Runs in CHERIoT mode from reset. A CJALR through an untagged capability
+    and a CSpecialRW of a reserved SCR fault in writeback, each followed by
+    an instruction that reads its destination. Each must trap without
+    writing the destination. The test checks itself: the cosim does not
+    model CHERIoT yet.
+  iterations: 1
+  test_srcs: cheriot_wb_fault/cheriot_wb_fault.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: dummy_instr_minstret_test
   desc: >
     Dummy instructions must not be counted in minstret: the minstret delta

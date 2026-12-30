@@ -1399,6 +1399,22 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
 
     // When writing back the result of a load, the load must have made it to writeback
     `ASSERT(NoMemRFWriteWithoutPendingLoad, rf_we_lsu |-> outstanding_load_wb, clk_i, !rst_ni)
+
+    // Unless a load is pending, a result is forwarded exactly when the register file is written
+    `ASSERT(ForwardIffRFWrite, ~outstanding_load_wb |-> (rf_write_wb == rf_we_wb), clk_i, !rst_ni)
+    `ASSERT_KNOWN(IbexOutstandingLoadWbKnown, outstanding_load_wb)
+
+    // The next instruction reads a register whose CHERIoT write was suppressed without an
+    // exception
+    `COVER(CheriotSuppressedWriteRead,
+           instr_id_done & ((rf_ren_a & rf_rd_a_wb_match) | (rf_ren_b & rf_rd_b_wb_match)) &
+           ~cheriot_wb_err &
+           wb_stage_i.g_writeback_stage.wb_valid_q & wb_stage_i.g_writeback_stage.wb_is_cheriot_q &
+           wb_stage_i.g_writeback_stage.rf_we_wb_q & ~wb_stage_i.g_writeback_stage.cheriot_rf_we_q)
+    // The next instruction reads a CHERIoT result through forwarding
+    `COVER(CheriotResultForwarded,
+           instr_id_done & ((rf_ren_a & rf_rd_a_wb_match) | (rf_ren_b & rf_rd_b_wb_match)) &
+           rf_write_wb & ~outstanding_load_wb & wb_stage_i.g_writeback_stage.wb_is_cheriot_q)
   end else begin : gen_no_wb_stage
     // Without writeback stage only look into whether load or store is in ID to determine if
     // a response is expected.
