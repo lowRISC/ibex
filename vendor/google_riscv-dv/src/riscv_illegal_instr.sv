@@ -213,9 +213,27 @@ class riscv_illegal_instr extends uvm_object;
     }
   }
 
+  // C0 funct3=100 encodings that stay reserved with Zcb: funct3 bit 12 set, or c.sh with bit 6 set.
+  rand bit zcb_c0_reserved;
+  // C2 funct3=101 encodings that stay reserved with Zcmp: push/pop with rlist 0-3, cm.mvsa01
+  // with equal registers, and everything outside push/pop and the two moves.
+  rand bit zcmp_c2_reserved;
+
+  constraint zc_reserved_c {
+    zcb_c0_reserved == (instr_bin[12] || ((instr_bin[12:10] == 3'b011) && instr_bin[6]));
+    zcmp_c2_reserved == !(((instr_bin[12:8] inside {5'b11000, 5'b11010, 5'b11100, 5'b11110}) &&
+                           (instr_bin[7:4] >= 4'd4)) ||
+                          ((instr_bin[12:10] == 3'b011) && (instr_bin[6:5] == 2'b01) &&
+                           (instr_bin[9:7] != instr_bin[4:2])) ||
+                          ((instr_bin[12:10] == 3'b011) && (instr_bin[6:5] == 2'b11)));
+  }
+
   constraint illegal_compressed_op_c {
     if (exception == kIllegalCompressedOpcode) {
       c_op != 2'b01;
+      // Keep only the C0 funct3=100 and C2 funct3=101 encodings that Zcb and Zcmp leave reserved.
+      (support_zcb && (c_msb == 3'b100) && (c_op == 2'b00)) -> zcb_c0_reserved;
+      (support_zcmp && (c_msb == 3'b101) && (c_op == 2'b10)) -> zcmp_c2_reserved;
       if (legal_c00_opcode.size() == 8) {
         c_op != 2'b00;
       } else {
@@ -249,6 +267,11 @@ class riscv_illegal_instr extends uvm_object;
       (reserved_c == kReservedC1)        -> ((instr_bin[15:10] == 6'b100111) &&
                                              (instr_bin[6:5] == 2'b11) && (c_op == 2'b01));
       (reserved_c == kReservedC2)        -> ((c_msb == 3'b100) && (c_op == 2'b00));
+      // Leave out the Zcb forms the core executes: c.mul, C1 unary operations, loads and stores.
+      support_zcb_mul -> (reserved_c != kReservedC0);
+      (support_zcb && (reserved_c == kReservedC1))     -> !(instr_bin[4:2] inside {3'b000, 3'b101});
+      (support_zcb_zbb && (reserved_c == kReservedC1)) -> !(instr_bin[4:2] inside {[1:3]});
+      (support_zcb && (reserved_c == kReservedC2)) -> zcb_c0_reserved;
       (reserved_c == kReservedAddi16sp)  -> ((c_msb == 3'b011) && (c_op == 2'b01) &&
                                              (instr_bin[11:7] == 2) &&
                                              !instr_bin[12] && (instr_bin[6:2] == 0));
@@ -295,6 +318,8 @@ class riscv_illegal_instr extends uvm_object;
     if (exception == kIllegalOpcode) {
       !(opcode inside {legal_opcode});
       opcode[1:0] == 2'b11;
+      // No length encoding of a 48-bit or longer instruction: Ibex and Spike write different mtval.
+      opcode[4:2] != 3'b111;
     } else {
       opcode inside {legal_opcode};
     }

@@ -158,6 +158,29 @@ def add_configs_and_handwritten_directed_tests():
     PMPEnable: 1
   sim_opts: +enable_irq_nmi_seq=1 +enable_debug_seq=1
 
+- test: zcb_disabled_test
+  desc: >
+    With Zca alone, c.zext.b must trap at the instruction and leave
+    its destination unchanged.
+  iterations: 1
+  test_srcs: zcb_config/disabled.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 0
+    RV32ZC: "ibex_pkg::RV32Zca"
+
+- test: zcb_enabled_test
+  desc: >
+    With Zcb, c.zext.b must zero-extend the low byte without trapping.
+    The cosim ISA does not include Zcb.
+  iterations: 1
+  test_srcs: zcb_config/enabled.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    RV32ZC: ["ibex_pkg::RV32ZcaZcb", "ibex_pkg::RV32ZcaZcbZcmp"]
+  sim_opts: +disable_cosim=1
+
 - test: zcmp_reserved_test
   desc: >
     Reserved Zcmp encodings trap as illegal instructions and are not

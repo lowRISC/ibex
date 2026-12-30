@@ -1,2 +1,3 @@
 waive --rule=module-port --location="spec_instance.sv"
 waive --rule=macro-name-style --location="ibex_(simple_system|riscv_compliance).sv" --regex="(BaseIsa|RegFile)"
+waive --rule=macro-name-style --location="core_ibex_tb_top.sv" --regex="IBEX_CFG_"
