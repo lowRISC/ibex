@@ -796,6 +796,10 @@ void SpikeCosim::set_csr(const int csr_num, const uint32_t new_val) {
 #endif
 }
 
+uint32_t SpikeCosim::get_csr(const int csr_num) {
+  return processor->get_csr(csr_num);
+}
+
 void SpikeCosim::set_ic_scr_key_valid(bool valid) {
   processor->set_ic_scr_key_valid(valid);
 }

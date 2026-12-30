@@ -140,6 +140,9 @@ class Cosim {
   // communication between DUT and Spike (e.g. Performance counters).
   virtual void set_csr(const int csr_num, const uint32_t new_val) = 0;
 
+  // Get the value of a CSR.
+  virtual uint32_t get_csr(const int csr_num) = 0;
+
   // Set the ICache scramble key valid bit that is visible in CPUCTRLSTS.
   virtual void set_ic_scr_key_valid(bool valid) = 0;
 
