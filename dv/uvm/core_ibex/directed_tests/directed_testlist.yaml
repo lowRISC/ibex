@@ -151,6 +151,24 @@
     RV32ZC: ["ibex_pkg::RV32ZcaZcmp", "ibex_pkg::RV32ZcaZcbZcmp"]
   sim_opts: +disable_cosim=1
 
+- test: pmp_region_mml0_test
+  desc: >
+    With mseccfg.MML = 0, makes each of the 16 PMP entries the
+    highest-priority match on its own 8-byte chunk, for each of the 12
+    legal permission values, with TOR, NA4 and NAPOT. Each entry gets an M-
+    and a U-mode fetch, load and store: 1152 accesses, each checked as
+    allowed or faulting (mcause, mtval, mepc) against the privileged
+    specification. Also checks every NAPOT size and the legalisation of a
+    reserved pmpcfg value on every entry.
+  iterations: 1
+  test_srcs: pmp_region_test/pmp_region_mml0_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    PMPNumRegions: 16
+    PMPGranularity: 0
+  timeout_s: 2400
+
 - test: cheriot_cap_basic
   desc: >
     Runs in CHERIoT mode from reset. Derives a 16-byte capability from the
