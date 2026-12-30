@@ -298,6 +298,30 @@
             -I../../../vendor/riscv-tests/isa/macros/scalar/
             -DPMP_REGION=4 -DRLB -DSET_PMP_L=0 -DSET_PMP_L_PREV=0
 
+- test: pmp_fault_hazard_test
+  desc: >
+    Check precise PMP load and store faults and the architectural state
+    of the instruction immediately behind each fault.
+  iterations: 1
+  test_srcs: pmp_fault_hazard_test/pmp_fault_hazard_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    PMPGranularity: 0
+    RV32M: ["ibex_pkg::RV32MFast", "ibex_pkg::RV32MSingleCycle"]
+
+- test: pmp_write_fetch_test
+  desc: >
+    Write and execute a different function in each of sixteen locked
+    RWX regions, checking the PMP settings and each return value.
+  iterations: 1
+  test_srcs: pmp_write_fetch_test/pmp_write_fetch_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    PMPNumRegions: 16
+    PMPGranularity: 0
+
 - test: pmp_mseccfg_test_rlb1_l0_1_u0
   desc: >
     mseccfg test
