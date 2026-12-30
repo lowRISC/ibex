@@ -1917,8 +1917,12 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
       ~(id_stage_i.ebrk_insn & id_stage_i.controller_i.ebreak_into_debug);
 
     assign rvfi_trap_wb = id_stage_i.controller_i.exc_req_wb;
-    // WB is instantly done in the tracking pipeline when a trap is progress through the pipeline
-    assign rvfi_wb_done = rvfi_stage_valid[0] & (instr_done_wb | rvfi_stage_trap[0]);
+    // Advance on WB completion or when WB is empty. An EBREAK that enters Debug Mode
+    // is flushed in ID, so it has neither a WB instruction nor an RVFI trap.
+    assign rvfi_wb_done = rvfi_stage_valid[0] & (ready_wb | rvfi_stage_trap[0]);
+
+    // Even dummy instructions update the stage data when rvfi_id_done is asserted.
+    `ASSERT(RvfiNoOverwrite, rvfi_stage_valid[0] && rvfi_id_done |-> rvfi_wb_done)
   end else begin : gen_rvfi_no_wb_stage
     // Without writeback stage first RVFI stage is output stage so simply valid the cycle after
     // instruction leaves ID/EX (and so has retired)
