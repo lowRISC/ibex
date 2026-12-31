@@ -901,6 +901,7 @@ module ibex_cs_registers import ibex_pkg::*, ibex_cheriot_pkg::*; #(
           dcsr_d.nmip = 1'b0;
 
           // currently not supported:
+          dcsr_d.ebreaks = 1'b0;
           dcsr_d.mprven = 1'b0;
           dcsr_d.stopcount = 1'b0;
           dcsr_d.stoptime = 1'b0;
