@@ -224,6 +224,19 @@ def add_configs_and_handwritten_directed_tests():
   sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
             +enable_irq_nmi_seq=1 +expect_cheriot_fatal_err=1
 
+- test: cheriot_scr_write_test
+  desc: >
+    Runs in CHERIoT mode from reset. Writes to MTDC, MScratchC and MNScratchC
+    keep the capability unchanged, tagged or not, and do not affect the other
+    two registers. CSpecialRW with both operands swaps the values.
+  iterations: 1
+  test_srcs: cheriot_scr_write_test/cheriot_scr_write_test.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    BaseIsa: "ibex_pkg::BaseIsaRV32IorCHERIoT"
+  sim_opts: +cheriot_enable=1 +disable_cosim=1 +disable_spurious_dside_responses=1
+
 - test: dummy_instr_minstret_test
   desc: >
     Dummy instructions must not be counted in minstret: the minstret delta
