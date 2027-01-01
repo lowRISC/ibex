@@ -1757,7 +1757,8 @@ class core_ibex_debug_wfi_test extends core_ibex_directed_test;
 
   virtual task check_stimulus();
     forever begin
-      wait (dut_vif.dut_cb.wfi === 1'b1);
+      // A WFI before this loop starts leaves no pulse to see, only the sleeping core.
+      wait (dut_vif.dut_cb.wfi === 1'b1 || dut_vif.dut_cb.core_sleep === 1'b1);
       wait (dut_vif.dut_cb.core_sleep === 1'b1);
       clk_vif.wait_clks($urandom_range(100));
       send_debug_stimulus(init_operating_mode, "Core did not jump into debug mode from WFI state");
