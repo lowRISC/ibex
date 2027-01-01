@@ -34,6 +34,10 @@ class core_ibex_base_test extends uvm_test;
   uvm_tlm_analysis_fifo #(irq_seq_item)           irq_collected_port;
   uvm_phase                                       cur_run_phase;
   bit                                             test_done = 1'b0;
+  // The program wrote TEST_PASS. Only its final ECALL follows.
+  bit                                             test_pass_seen;
+  // The core reported an exception after TEST_PASS instead of an outstanding interrupt.
+  bit                                             irq_lost_to_final_ecall;
   // Set once all helper objections are dropped at test end.
   bit                                             run_phase_closing = 1'b0;
 
@@ -347,6 +351,7 @@ class core_ibex_base_test extends uvm_test;
         wait_for_mem_txn((cfg.signature_addr - 4'h4), TEST_RESULT, test_done_port);
         result = signature_data_q.pop_front();
         if (result == TEST_PASS) begin
+          test_pass_seen = 1'b1;
           `uvm_info(`gfn, "Test done due to RISCV-DV handshake (payload=TEST_PASS)", UVM_LOW)
         end else if (result == TEST_FAIL) begin
           `uvm_fatal(`gfn, "Test failed due to RISCV-DV handshake (payload=TEST_FAIL)")
@@ -482,7 +487,14 @@ class core_ibex_base_test extends uvm_test;
         begin
           wait_for_mem_txn(cfg.signature_addr, CORE_STATUS);
           signature_data = signature_data_q.pop_front();
-          `DV_CHECK_EQ_FATAL(signature_data, core_status, error_msg);
+          // An interrupt raised while the TEST_PASS write is outstanding can stay pending, because
+          // the ECALL after it is executed first. The next report is then an exception.
+          if (test_pass_seen && core_status == HANDLING_IRQ &&
+              signature_data == HANDLING_EXCEPTION) begin
+            irq_lost_to_final_ecall = 1'b1;
+          end else begin
+            `DV_CHECK_EQ_FATAL(signature_data, core_status, error_msg);
+          end
         end
         begin : wait_timeout
           clk_vif.wait_clks(timeout);
