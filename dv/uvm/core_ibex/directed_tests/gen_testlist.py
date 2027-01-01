@@ -97,6 +97,19 @@ def add_configs_and_handwritten_directed_tests():
   test_srcs: mcounteren_test/mcounteren_lock_test.S
   config: riscv-tests
 
+- test: csr_access_sweep
+  desc: >
+    Attempts a read and a write of the CSRs in the CSR coverage from M-mode
+    (writing back the value read) and from U-mode (with mcounteren 0 and
+    all ones). The CHERIoT-only CSRs are accessed from U-mode only or left
+    out. The trap handler skips illegal accesses.
+  iterations: 1
+  test_srcs: csr_access_sweep/csr_access_sweep.S
+  config: riscv-tests
+  rtl_params:
+    PMPEnable: 1
+    DbgTriggerEn: 1
+
 - test: debug_trigger_cause_test
   desc: >
     An ebreak, a single step or a halt request from WFI enters debug mode
