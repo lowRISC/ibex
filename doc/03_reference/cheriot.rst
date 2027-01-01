@@ -424,7 +424,7 @@ They are accessible only in CHERIoT mode.
 ``mshwmb`` (0xBC2)
   Machine Stack High Watermark Base.
   Lower bound (base/bottom) of the tracked stack region.
-  Stores to addresses below ``mshwmb`` do not update ``mshwm``.
+  Stores that write only below ``mshwmb`` do not update ``mshwm``.
 
 The CHERIoT SCRs (Special Capability Registers) are described in :ref:`cheriot-scrs`.
 
