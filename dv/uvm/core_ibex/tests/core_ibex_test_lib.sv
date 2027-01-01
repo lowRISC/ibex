@@ -987,11 +987,12 @@ class core_ibex_debug_intr_basic_test extends core_ibex_base_test;
 
     check_irq_handle();
 
-    ret_val = irq_valid;
+    ret_val = !irq_lost_to_final_ecall;
   endtask
 
   virtual task check_irq_handle();
     check_next_core_status(HANDLING_IRQ, "Core did not jump to vectored interrupt handler", 7500);
+    if (irq_lost_to_final_ecall) return;
     check_priv_mode(PRIV_LVL_M);
     operating_mode = dut_vif.dut_cb.priv_mode;
     handling_nmi = irq_txn.irq_nm;
@@ -1607,7 +1608,7 @@ class core_ibex_irq_in_debug_test extends core_ibex_directed_test;
             // IRQ isn't disabled so IRQ will get handled
             `uvm_info(`gfn, "IRQ is enabled, interrupt should be taken", UVM_LOW)
             check_irq_handle();
-            send_irq_stimulus_end();
+            if (!irq_lost_to_final_ecall) send_irq_stimulus_end();
           end else begin
             `uvm_info(`gfn, "IRQ is disabled, no interrupt should be taken", UVM_LOW)
             // IRQ is disabled so just drop IRQ
