@@ -22,6 +22,9 @@ module ibex_trvk #(
   // The base address of the (heap) memory where to be revocable capabilities point to
   input logic [31:0] heap_base_addr_i,
 
+  // Data-independent timing mode from the core CSR (cpuctrlsts.data_ind_timing)
+  input logic        data_ind_timing_i,
+
   // Upstream port
   input  logic        upstream_req_i,
   output logic        upstream_gnt_o,
@@ -103,6 +106,8 @@ module ibex_trvk #(
   logic align_fork_ready;
 
   // Alignment store output
+  logic dit_force_d;
+  logic dit_force_out;
   logic misalign_flag_out;
   logic misalign_flag_out_valid;
   logic misalign_flag_out_ready;
@@ -139,6 +144,7 @@ module ibex_trvk #(
   logic        revbm_out_of_range;
 
   // Revocation bitmap signals
+  logic revbm_real_lookup;
   logic revbm_req_required;
   logic revbm_rsp_ready;
   logic revbm_outstanding_q;
@@ -191,12 +197,19 @@ module ibex_trvk #(
   // Forward upstream to downstream CHERIoT tag without changes
   assign downstream_tag_o = upstream_tag_i;
 
-  // Tag handling; always return tag except if we do a revocation bitmap lookup
-  assign upstream_tag_o = (revbm_rvalid_i ? !revbm_revoked : 1'b1) & downstream_rsp_out.tag;
+  // Tag handling; always return tag except if we perform a real revocation bitmap lookup.
+  // Dummy lookups issued under data_ind_timing_i must not clear tags of non-heap or sealing caps.
+  assign upstream_tag_o = ((revbm_rvalid_i && revbm_real_lookup) ? !revbm_revoked : 1'b1) &
+                          downstream_rsp_out.tag;
 
-  // 64-bit alignment store
+  // Latch DIT force flag together with addr[2] at request grant so live CSR toggles cannot
+  // violate RevbmReqStable_A or orphan an outstanding bitmap request.
+  // Only the second word of a capability load (tag=1, we=0, addr[2]=1) triggers a dummy lookup.
+  assign dit_force_d = data_ind_timing_i && upstream_tag_i && !upstream_we_i && upstream_addr_i[2];
+
+  // 64-bit alignment and DIT-force store
   prim_fifo_sync #(
-    .Width(32'd1),
+    .Width(32'd2),
     .Pass(1'b0),
     .Depth(NumOutstanding),
     .NeverClears(1'b1),
@@ -207,10 +220,10 @@ module ibex_trvk #(
     .clr_i   (1'b0),
     .wvalid_i(align_fork_valid),
     .wready_o(align_fork_ready),
-    .wdata_i (upstream_addr_i[2]),
+    .wdata_i ({dit_force_d, upstream_addr_i[2]}),
     .rvalid_o(misalign_flag_out_valid),
     .rready_i(misalign_flag_out_ready),
-    .rdata_o (misalign_flag_out),
+    .rdata_o ({dit_force_out, misalign_flag_out}),
     .full_o  (),
     .depth_o (),
     .err_o   ()
@@ -346,18 +359,28 @@ module ibex_trvk #(
 
   // We have loaded valid capability pointer, now we see valid metadata, not a sealing cap,
   // and are pointing into the revocation bitmap
-  assign revbm_req_required = !is_sealing_cap          && // Not sealing cap
-                              ptr_storage_valid_q      && // The pointer stored is valid
-                              downstream_rsp_out.tag   && // We are looking at a capability
-                              downstream_rsp_out_valid && // The stored response is valid
-                              misalign_flag_out        && // We are on the second word of the cap
-                              misalign_flag_out_valid  && // The latched alignment bits are valid
-                              !revbm_out_of_range;        // We hit the heap range
+  assign revbm_real_lookup = !is_sealing_cap          && // Not sealing cap
+                             ptr_storage_valid_q      && // The pointer stored is valid
+                             downstream_rsp_out.tag   && // We are looking at a capability
+                             downstream_rsp_out_valid && // The stored response is valid
+                             misalign_flag_out        && // We are on the second word of the cap
+                             misalign_flag_out_valid  && // The latched alignment bits are valid
+                             !revbm_out_of_range;        // We hit the heap range
 
-  // Assemble read-only request
+  // Under data_ind_timing_i, issue a revocation bitmap read for every aligned CLC second word
+  // regardless of tag, sealing type, or heap bounds so CLC latency matches under idle and
+  // TBRE-contended bitmap SRAM.
+  assign revbm_req_required = revbm_real_lookup ||
+                              (dit_force_out && misalign_flag_out_valid &&
+                               downstream_rsp_out_valid);
+
+  // Assemble read-only request. Gate canonicalization to dummy DIT lookups so DIT=0 remains
+  // bitwise identical to the original address output while dummy reads never leak stale ptr bits.
   assign revbm_req_o  = revbm_req_required && !revbm_outstanding_q;
-  assign revbm_addr_o = RevBitmapBaseAddr +
-                         {{32 - RevBitmapWordAddrWidth - 2{1'b0}}, revbm_addr, 2'b00};
+  assign revbm_addr_o = (dit_force_out && !revbm_real_lookup) ?
+                        RevBitmapBaseAddr :
+                        (RevBitmapBaseAddr +
+                         {{32 - RevBitmapWordAddrWidth - 2{1'b0}}, revbm_addr, 2'b00});
 
   // Is the current capability marked as revoked?
   assign revbm_revoked = revbm_rdata_i[revbm_bit_select] || revbm_err_i ||
@@ -413,6 +436,14 @@ module ibex_trvk #(
   `ASSERT(RevbmRspOnlyWhenOutstanding_A, revbm_rvalid_i |-> revbm_outstanding_q)
   // OBI request stability on the bitmap port.
   `ASSERT(RevbmReqStable_A, revbm_req_o && !revbm_gnt_i |=> revbm_req_o && $stable(revbm_addr_o))
+  // DIT force bit is only ever set on the second beat of a capability load.
+  `ASSERT(DitForceImpliesAddr2_A, misalign_flag_out_valid && dit_force_out |-> misalign_flag_out)
+  // Dummy DIT lookups always target the canonical base address.
+  `ASSERT(DitDummyAddrCanonical_A,
+    revbm_req_o && dit_force_out && !revbm_real_lookup |-> revbm_addr_o == RevBitmapBaseAddr)
+  // Dummy or non-heap lookups must never strip the loaded capability tag.
+  `ASSERT(DitNonRealPreservesTag_A,
+    upstream_rvalid_o && !revbm_real_lookup |-> upstream_tag_o == downstream_rsp_out.tag)
   `ASSERT_INIT(RevBitmapWordAddrWidthRange_A, RevBitmapWordAddrWidth inside {[1:26]})
   `ASSERT_INIT(RevBitmapBaseAddrAligned_A, RevBitmapBaseAddr[1:0] == 2'b00)
   `ASSERT(HeapBaseAligned_A, heap_base_addr_i[2:0] == 3'b0)

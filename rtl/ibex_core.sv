@@ -188,7 +188,8 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   output logic                         alert_minor_o,
   output logic                         alert_major_internal_o,
   output logic                         alert_major_bus_o,
-  output ibex_mubi_t                   core_busy_o
+  output ibex_mubi_t                   core_busy_o,
+  output logic                         data_ind_timing_o
 );
 
   localparam int unsigned PMPNumChan    = 3;
@@ -522,6 +523,8 @@ module ibex_core import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     // For non secure Ibex, synthesis is allowed to optimize core_busy_o.
     assign core_busy_o = (ctrl_busy || if_busy || lsu_busy) ? IbexMuBiOn : IbexMuBiOff;
   end
+
+  assign data_ind_timing_o = data_ind_timing;
 
   //////////////
   // IF stage //
