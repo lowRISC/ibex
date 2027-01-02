@@ -567,6 +567,7 @@ module ibex_lockstep import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   // Revocation bitmap errors of the shadow TRVK
   logic                           shadow_trvk_revbm_data_intg_error;
   logic                           shadow_trvk_revbm_device_error;
+  logic                           shadow_data_ind_timing;
 
   // Data and integrity bits of the delayed ibex_top data interface response
   logic [31:0]                    shadow_data_rdata;
@@ -745,7 +746,8 @@ module ibex_lockstep import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .alert_minor_o          (shadow_alert_minor),
     .alert_major_internal_o (shadow_alert_major_internal),
     .alert_major_bus_o      (shadow_alert_major_bus),
-    .core_busy_o            (shadow_outputs_d.core_busy)
+    .core_busy_o            (shadow_outputs_d.core_busy),
+    .data_ind_timing_o      (shadow_data_ind_timing)
   );
 
   // Compare the register file read addresses and write port of the shadow core against the ones of
@@ -821,6 +823,7 @@ module ibex_lockstep import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
       .clk_i                  (clk_i),
       .rst_ni                 (rst_shadow_n),
       .heap_base_addr_i       (shadow_inputs_q[0].trvk_heap_base_addr),
+      .data_ind_timing_i      (shadow_data_ind_timing),
       .upstream_req_i         (shadow_trvk_req),
       .upstream_gnt_o         (shadow_trvk_gnt),
       .upstream_rvalid_o      (shadow_trvk_rvalid),
@@ -881,6 +884,7 @@ module ibex_lockstep import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
 
     assign unused_shadow_trvk = ^{
       shadow_inputs_q[0].trvk_heap_base_addr,
+      shadow_data_ind_timing,
       shadow_trvk_wtag,
       shadow_inputs_q[0].data_rdata_tag,
       shadow_inputs_q[0].trvk_revbm_gnt,

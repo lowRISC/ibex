@@ -282,6 +282,7 @@ module ibex_top import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
   logic        trvk_err;
   logic        trvk_revbm_data_intg_error;
   logic        trvk_revbm_device_error;
+  logic        data_ind_timing_core;
 
   // Core <-> RAMs signals
   logic [IC_NUM_WAYS-1:0]      ic_tag_req;
@@ -596,7 +597,8 @@ module ibex_top import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     .alert_minor_o         (core_alert_minor),
     .alert_major_internal_o(core_alert_major_internal),
     .alert_major_bus_o     (core_alert_major_bus),
-    .core_busy_o           (core_busy_d)
+    .core_busy_o           (core_busy_d),
+    .data_ind_timing_o     (data_ind_timing_core)
   );
 
   /////////////////////////////////
@@ -1628,6 +1630,7 @@ module ibex_top import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
       .clk_i                  (clk),
       .rst_ni                 (rst_ni),
       .heap_base_addr_i       (trvk_heap_base_addr_i),
+      .data_ind_timing_i      (data_ind_timing_core),
       .upstream_req_i         (trvk_req),
       .upstream_gnt_o         (trvk_gnt),
       .upstream_rvalid_o      (trvk_rvalid),
@@ -1676,6 +1679,7 @@ module ibex_top import ibex_pkg::*; import ibex_cheriot_pkg::*; #(
     assign trvk_revbm_device_error    = 1'b0;
     assign unused_trvk = ^{
       trvk_heap_base_addr_i,
+      data_ind_timing_core,
       trvk_revbm_gnt_i,
       trvk_revbm_rvalid_i,
       trvk_revbm_rdata_i,
