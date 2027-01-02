@@ -58,6 +58,7 @@ module ibex_controller import ibex_pkg::*; #(
   input  logic                  instr_exec_i,            // Execution control, when clear ID/EX
                                                          // stage stops accepting instructions from
                                                          // IF
+  input  logic                  data_ind_timing_i,       // Data-independent timing mode active
   // to prefetch
   output logic                  instr_req_o,             // start fetching instructions
   output logic                  pc_set_o,                // jump to address set by pc_mux
@@ -691,8 +692,12 @@ module ibex_controller import ibex_pkg::*; #(
 
         if (branch_set_i || jump_set_i
             || ((cheriot_enable_i == IbexMuBiOn) & cheriot_branch_req_i)) begin
-          // Only set the PC if the branch predictor hasn't already done the branch for us
-          pc_set_o       = BranchPredictor ? ~instr_bp_taken_i : 1'b1;
+          // Only skip setting the PC when the branch predictor already redirected fetch and
+          // data-independent timing is disabled. Under data_ind_timing, always redirect on
+          // branch_set_i (target selects IMM_B_B or IMM_B_INCR_PC via branch_taken_q) so taken
+          // and not-taken predicted branches have identical latency without mispredicting.
+          pc_set_o       = (BranchPredictor && !(data_ind_timing_i && branch_set_i)) ?
+                           ~instr_bp_taken_i : 1'b1;
 
           perf_tbranch_o = branch_set_i;
           perf_jump_o    = jump_set_i;
