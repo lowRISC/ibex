@@ -659,6 +659,7 @@ module ibex_id_stage import ibex_cheriot_pkg::*; #(
     .id_in_ready_o      (id_in_ready_o),
     .controller_run_o   (controller_run),
     .instr_exec_i       (instr_exec_i),
+    .data_ind_timing_i  (data_ind_timing_i),
 
     // to prefetch
     .instr_req_o           (instr_req_o),
@@ -787,9 +788,9 @@ module ibex_id_stage import ibex_cheriot_pkg::*; #(
     always_ff @(posedge clk_i or negedge rst_ni) begin
       if (!rst_ni) begin
         branch_set_raw_q <= 1'b0;
-    // bug here (see the 07082022 report). should qualify this with instr_executing
-    // (same as id_fsm_q). let's wait for now and fix later QQQ
-      end else begin
+      end else if (instr_valid_clear_o) begin
+        branch_set_raw_q <= 1'b0;
+      end else if (instr_executing) begin
         branch_set_raw_q <= branch_set_raw_d;
       end
     end
@@ -943,7 +944,11 @@ module ibex_id_stage import ibex_cheriot_pkg::*; #(
               branch_set_raw_d = (branch_decision_i | data_ind_timing_i);
 
               if (BranchPredictor) begin
-                branch_not_set = ~branch_decision_i;
+                // When data-independent timing is active, branches resolve in MULTI_CYCLE via
+                // branch_set_i (always redirecting to IMM_B_B or IMM_B_INCR_PC); suppress
+                // branch_not_set to preserve AlwaysInstrClearOnMispredict and avoid leaking
+                // branch_decision_i in FIRST_CYCLE or introducing a 1-cycle mispredict skew.
+                branch_not_set = ~branch_decision_i & ~data_ind_timing_i;
               end
 
               perf_branch_o = 1'b1;
